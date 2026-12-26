@@ -44,7 +44,7 @@ test('the file sets no N8N address', () => {
 });
 
 /** Builds the site into a temporary folder, with these variables added. */
-async function buildWith(variables: Record<string, string>) {
+async function buildWith(variables: NodeJS.ProcessEnv) {
   const { PUBLIC_N8N_BASE_URL: _, NETLIFY: __, ...env } = process.env;
   const outDir = await mkdtemp(join(tmpdir(), 'gg-awards-'));
   try {
