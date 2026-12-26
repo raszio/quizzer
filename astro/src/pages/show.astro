@@ -26,14 +26,30 @@ import Layout from '../layouts/Layout.astro';
     </div>
 
     <div id="stage" hidden aria-live="polite" class="h-full cursor-default overflow-hidden select-none"></div>
+
+    {/* Tells the Host how the count of the Votes goes. Empty most of the time. */}
+    <p id="notice" role="status" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 rounded border border-primary bg-surface-alt px-6 py-3 text-2xl whitespace-nowrap empty:hidden"></p>
   </main>
 
+  <dialog id="clear-results" aria-labelledby="clear-results-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
+    <h2 id="clear-results-title" class="text-4xl text-primary">Limpar os resultados?</h2>
+    <p class="mt-4 text-2xl">Os votos continuam guardados. Cada categoria será contada de novo na próxima revelação, e o resultado pode mudar.</p>
+    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl font-bold">
+      <button value="cancel" autofocus class="cursor-pointer rounded border border-ink-muted px-6 py-3">Cancelar</button>
+      <button value="clear" class="cursor-pointer rounded bg-primary px-6 py-3 text-on-primary hover:bg-primary-hover">Limpar resultados</button>
+    </form>
+  </dialog>
+
   <template data-screen="opening">
-    <section class="flex h-full flex-col items-center justify-center border-[0.75rem] border-double border-primary px-12 text-center">
+    <section class="relative flex h-full flex-col items-center justify-center border-[0.75rem] border-double border-primary px-12 text-center">
       <p class="enter text-4xl text-ink-muted">Boas-vindas!</p>
       <h1 class="enter mt-6 line-clamp-3 pb-2 text-9xl text-primary" data-slot="event"></h1>
       <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
       <p class="enter mt-10 text-4xl">A cerimônia vai começar.</p>
+      <p data-stored-results hidden class="absolute inset-x-0 bottom-6 text-xl text-ink-muted">
+        <span></span>
+        <button type="button" class="ml-3 cursor-pointer text-primary underline">Limpar resultados</button>
+      </p>
     </section>
   </template>
 
@@ -61,6 +77,27 @@ import Layout from '../layouts/Layout.astro';
         </svg>
         <p class="mt-5 text-3xl">Aponte a câmera do celular</p>
       </aside>
+    </section>
+  </template>
+
+  <template data-screen="place">
+    {/* 1st Place gets the frame. */}
+    <section class="flex h-full flex-col border-[0.75rem] border-double border-transparent px-10 py-6 text-center data-[place=1]:border-primary">
+      <p class="line-clamp-1 shrink-0 text-3xl text-ink-muted" data-slot="contest"></p>
+      <h1 class="enter mt-1 shrink-0 pb-1 text-8xl text-primary" data-slot="place"></h1>
+      <div class="nominees-area mt-4 min-h-0 flex-1">
+        <ul class="nominees" data-slot="nominees"></ul>
+      </div>
+      <p class="enter mt-2 shrink-0 font-heading text-6xl font-bold text-primary" data-slot="votes"></p>
+    </section>
+  </template>
+
+  <template data-screen="no-votes">
+    <section class="flex h-full flex-col items-center justify-center px-12 text-center">
+      <p class="enter line-clamp-2 text-4xl text-ink-muted" data-slot="contest"></p>
+      <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
+      <h1 class="enter mt-10 pb-2 text-8xl text-primary">Ninguém votou nesta categoria</h1>
+      <p class="enter mt-8 text-4xl">Um brinde a todos os indicados!</p>
     </section>
   </template>
 

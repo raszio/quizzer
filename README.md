@@ -7,7 +7,7 @@ The site of GG Awards 2026, a live awards night for about 30 friends on New Year
 
 It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Cloudflare at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
-On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host can present each contest up to its nominees. Revealing the results is still to be built, in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
+On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
 > **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses.
 
@@ -36,12 +36,16 @@ The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it 
 
 ## Running the Show
 
-Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show does not need the network.
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to count votes.
 
 - Right arrow, space, Page Down or a click: next step.
 - Left arrow or Page Up: previous step.
 
 A reload returns to the same step, and the password is kept until the browser tab is closed.
+
+Moving on from a contest's nominees counts its votes and starts the reveal. If the count fails, the nominees stay on the screen; move on again to retry. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
+
+**After a rehearsal, clear the results**, or the show will repeat them. When the browser has stored results, the opening screen says so at the bottom, with a button to clear them. To return to the opening screen, open `/show` in a new tab.
 
 ## Structure
 
@@ -52,7 +56,7 @@ A reload returns to the same step, and the password is kept until the browser ta
 │   └── src/
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
 │       ├── n8n/        # typed client for N8N, phone numbers, and the mock
-│       ├── show/       # the Show: steps, screens, photos, and what a reload keeps
+│       ├── show/       # the Show: steps, screens, photos, counting votes, and what a reload keeps
 │       ├── pages/      # index.astro (voting), show.astro (presentation), 404.astro
 │       ├── styles/     # global.css: the black and gold role tokens
 │       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)

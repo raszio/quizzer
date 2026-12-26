@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSteps, resumeAt, stepFrom } from './steps.ts';
+import { buildSteps, resumeAt, stepFrom, type Step } from './steps.ts';
 
 const contest = (id: string) => ({ id, title: `Título ${id}`, nominees: [] });
 const steps = buildSteps([contest('risada'), contest('atraso')]);
@@ -32,4 +32,30 @@ test('a stored step is found again when Contests were added before it', () => {
 test('without a stored step, or when it no longer exists, the Show starts at the opening', () => {
   assert.equal(resumeAt(steps, undefined).kind, 'opening');
   assert.equal(resumeAt(buildSteps([contest('risada')]), ids[4]).kind, 'opening');
+});
+
+const place = (place: 1 | 2 | 3) => ({ place, votes: 10 - place, nomineeIds: [`n${place}`] });
+const describe = (step: Step) => (step.kind === 'place' ? `place ${step.result.place}` : step.kind);
+
+test('a counted Contest reveals its Places after its Nominees, one step each', () => {
+  const counted = buildSteps([contest('risada'), contest('atraso')], { risada: [place(3), place(2), place(1)] });
+  assert.deepEqual(counted.map(describe), [
+    'opening', 'title', 'nominees', 'place 3', 'place 2', 'place 1', 'title', 'nominees', 'closing',
+  ]);
+  assert.equal(new Set(counted.map((step) => step.id)).size, counted.length);
+});
+
+test('empty Places have no step', () => {
+  assert.deepEqual(buildSteps([contest('atraso')], { atraso: [place(1)] }).map(describe),
+    ['opening', 'title', 'nominees', 'place 1', 'closing']);
+});
+
+test('a counted Contest without Votes has one step that says so', () => {
+  assert.deepEqual(buildSteps([contest('karaoke')], { karaoke: [] }).map(describe),
+    ['opening', 'title', 'nominees', 'no-votes', 'closing']);
+});
+
+test('the step after the Nominees is found once the Contest is counted', () => {
+  const counted = buildSteps([contest('risada'), contest('atraso')], { risada: [place(2), place(1)] });
+  assert.equal(describe(stepFrom(counted, ids[2], 1)), 'place 2');
 });

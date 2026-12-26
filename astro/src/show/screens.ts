@@ -29,6 +29,21 @@ function drawNominee(nominee: Nominee, photo: HTMLImageElement | undefined): HTM
   return card;
 }
 
+/** Fills a list with Nominees, in one row or two. */
+function drawNominees(list: HTMLElement, nominees: Nominee[], photos: ScreenContext['photos']) {
+  const rows = nominees.length > 4 ? 2 : 1;
+  const columns = Math.ceil(nominees.length / rows);
+  list.style.setProperty('--rows', String(rows));
+  list.style.setProperty('--columns', String(columns));
+  list.append(...nominees.map((nominee, i) => {
+    const card = drawNominee(nominee, photos.get(nominee.id));
+    card.style.setProperty('--order', String(i));
+    // Centre the last row: each empty place moves it by half a column.
+    if (rows === 2 && i === columns) card.style.gridColumn = `${2 * columns - nominees.length + 1} / span 2`;
+    return card;
+  }));
+}
+
 function drawQrCode(svg: HTMLElement, url: string) {
   // Phones need the empty border of 4 modules to find the code.
   const { size, data } = encode(url, { border: 4 });
@@ -48,23 +63,22 @@ export function drawScreen(step: Step, { data, photos, votingUrl }: ScreenContex
       slot(screen, 'number').textContent = `Categoria ${data.contests.indexOf(step.contest) + 1} de ${data.contests.length}`;
       slot(screen, 'contest').textContent = step.contest.title;
       break;
-    case 'nominees': {
-      const { title, nominees } = step.contest;
-      const rows = nominees.length > 4 ? 2 : 1;
-      const columns = Math.ceil(nominees.length / rows);
-      const list = slot(screen, 'nominees');
-      slot(screen, 'contest').textContent = title;
-      list.style.setProperty('--rows', String(rows));
-      list.style.setProperty('--columns', String(columns));
-      list.append(...nominees.map((nominee, i) => {
-        const card = drawNominee(nominee, photos.get(nominee.id));
-        card.style.setProperty('--order', String(i));
-        // Centre the last row: each empty place moves it by half a column.
-        if (rows === 2 && i === columns) card.style.gridColumn = `${2 * columns - nominees.length + 1} / span 2`;
-        return card;
-      }));
+    case 'nominees':
+      slot(screen, 'contest').textContent = step.contest.title;
+      drawNominees(slot(screen, 'nominees'), step.contest.nominees, photos);
       drawQrCode(slot(screen, 'qr'), votingUrl);
+      break;
+    case 'place': {
+      const { place, votes, nomineeIds } = step.result;
+      screen.dataset.place = String(place);
+      slot(screen, 'contest').textContent = step.contest.title;
+      slot(screen, 'place').textContent = `${place}º lugar`;
+      slot(screen, 'votes').textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}${nomineeIds.length > 1 ? ' cada' : ''}`;
+      drawNominees(slot(screen, 'nominees'), step.contest.nominees.filter(({ id }) => nomineeIds.includes(id)), photos);
+      break;
     }
+    case 'no-votes':
+      slot(screen, 'contest').textContent = step.contest.title;
   }
   return screen;
 }
