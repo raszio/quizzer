@@ -36,16 +36,20 @@ The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it 
 
 ## Running the Show
 
-Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to count votes.
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes.
 
 - Right arrow, space, Page Down or a click: next step.
 - Left arrow or Page Up: previous step.
 
 A reload returns to the same step, and the password is kept until the browser tab is closed.
 
-Moving on from a contest's nominees counts its votes and starts the reveal. If the count fails, the nominees stay on the screen; move on again to retry. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
+Moving on from a contest's nominees counts its votes and starts the reveal. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
 
-**After a rehearsal, clear the results**, or the show will repeat them. When the browser has stored results, the opening screen says so at the bottom, with a button to clear them. To return to the opening screen, open `/show` in a new tab.
+The Show reads the votes every minute and keeps the last good copy in the browser. The nominees screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the nominees stay on the screen; move on again to retry.
+
+A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of voters, or the result on the screen, comes from the votes as they were at that time.
+
+**After a rehearsal, clear the results**, or the show will repeat them. This also removes the copy of the votes. When the browser has stored results, the opening screen says so at the bottom, with a button to clear them. To return to the opening screen, open `/show` in a new tab.
 
 ## Structure
 

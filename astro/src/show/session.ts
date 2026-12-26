@@ -7,6 +7,8 @@ export interface Stored {
   /** Used when N8N does not answer after a reload. */
   data?: ShowData;
   stepId?: string;
+  /** By Contest ID: when the copy of the Votes was read, for each Reveal that N8N did not answer. */
+  staleReveals?: Record<string, number>;
 }
 
 /** `eventId` is the one in the address; without it, the active Event. */

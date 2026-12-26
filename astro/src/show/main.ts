@@ -1,13 +1,15 @@
 // Runs the Show: the Host signs in, everything loads, and then the Host moves
-// through the steps. Only the start of a Reveal needs the network again.
+// through the steps. After that only the Votes need the network: they are read
+// every minute, and again at the start of a Reveal.
 import { n8n, type Contest, type HostError, type ShowData } from '../n8n';
 import { directionOfKey } from './controls.ts';
 import { loadPhotos } from './photos.ts';
-import { countPlaces } from './places.ts';
+import { countPlaces, countVoters } from './places.ts';
 import { showResults } from './results.ts';
 import { drawScreen } from './screens.ts';
 import { showSession } from './session.ts';
 import { buildSteps, resumeAt, stepFrom, type Direction } from './steps.ts';
+import { REFRESH_MS, voteCopy } from './vote-copy.ts';
 import { isVotingOpen, votingUrl } from './voting.ts';
 
 /** After a reload the data is already in the session, so do not keep the audience waiting for N8N. */
@@ -36,10 +38,16 @@ const loading = find('loading');
 const progress = find('progress');
 const stage = find('stage');
 const notice = find('notice');
+const stale = find('stale');
 const clearResults = find<HTMLDialogElement>('clear-results');
 
 const eventId = new URLSearchParams(location.search).get('event')?.trim() || undefined;
 const session = showSession(sessionStorage, eventId);
+
+/** Leaves an unchanged text alone, so that screen readers do not repeat it. */
+function setText(element: HTMLElement, text: string) {
+  if (element.textContent !== text) element.textContent = text;
+}
 
 function display(part: HTMLElement) {
   for (const each of [form, loading, stage]) each.hidden = each !== part;
@@ -68,12 +76,19 @@ async function open(typed: string) {
   askPassword(PROBLEMS[code]);
 }
 
-/** The one place where the Votes for a Reveal come from. */
-function votesForReveal(password: string, eventId: string) {
-  return n8n.votes({ password, eventId });
+/** Such as "Votos das 22:14", with the day when it is not today. */
+function describeStale(readAt: number): string {
+  const date = new Date(readAt);
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === new Date().toDateString()) return `Votos das ${time}`;
+  return `Votos de ${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`;
 }
 
 async function present(data: ShowData, password: string) {
+  const copy = voteCopy(localStorage, data.event.id, (options) => n8n.votes({ password, eventId: data.event.id }, options));
+  // Before the photos, so that there is a copy as early as possible.
+  void copy.refresh();
+  setInterval(() => void copy.refresh(), REFRESH_MS);
   const photos = await loadPhotos(data.contests, (done, total) => {
     progress.textContent = total ? `${done} de ${total} fotos` : '';
   });
@@ -87,6 +102,22 @@ async function present(data: ShowData, password: string) {
   function showVoting() {
     const open = isVotingOpen(data.event.closesAt, Date.now());
     for (const invitation of stage.querySelectorAll<HTMLElement>('[data-voting]')) invitation.hidden = !open;
+  }
+
+  /** Updates what the screen says about the Votes, without drawing it again. */
+  function showVotes() {
+    const latest = copy.latest();
+    let staleSince: number | undefined;
+    if (current.kind === 'nominees' && latest) {
+      const count = countVoters(current.contest, latest.votes);
+      // Guests can be added after the data was loaded.
+      setText(stage.querySelector('[data-slot="voters"]')!, ` · ${count} de ${Math.max(count, data.guestCount)} votaram`);
+      if (!copy.isFresh()) staleSince = latest.readAt;
+    } else if (current.kind === 'place' || current.kind === 'no-votes') {
+      // A result does not change, so neither does its mark.
+      staleSince = session.load().staleReveals?.[current.contest.id];
+    }
+    setText(stale, staleSince === undefined ? '' : describeStale(staleSince));
   }
 
   /** Lets the Host rehearse again. Shown on the opening, so results left over from a rehearsal are noticed. */
@@ -107,6 +138,7 @@ async function present(data: ShowData, password: string) {
     notice.textContent = '';
     stage.replaceChildren(drawScreen(current, context));
     showVoting();
+    showVotes();
     offerToClear();
   }
 
@@ -115,9 +147,12 @@ async function present(data: ShowData, password: string) {
     counting = true;
     notice.textContent = 'Contando os votos…';
     try {
-      const votes = await votesForReveal(password, data.event.id);
-      if (votes.ok) results.keep(contest.id, countPlaces(contest, votes.data.votes));
-      else notice.textContent = COUNT_PROBLEMS[votes.error.code];
+      const votes = await copy.forReveal();
+      if (votes.ok) {
+        const { votes: rows, staleSince } = votes.data;
+        results.keep(contest.id, countPlaces(contest, rows));
+        if (staleSince !== undefined) session.save({ staleReveals: { ...session.load().staleReveals, [contest.id]: staleSince } });
+      } else notice.textContent = COUNT_PROBLEMS[votes.error.code];
       return votes.ok;
     } finally {
       counting = false;
@@ -147,12 +182,21 @@ async function present(data: ShowData, password: string) {
   });
   stage.addEventListener('click', () => void move(1));
   clearResults.addEventListener('close', () => {
-    if (clearResults.returnValue === 'clear') results.clear();
+    if (clearResults.returnValue === 'clear') {
+      results.clear();
+      session.save({ staleReveals: {} });
+      // Votes of the rehearsal must not come back in the real Show.
+      copy.clear();
+      void copy.refresh();
+    }
     // Also takes the focus off the button, so that Space moves the Show again.
     draw();
   });
   // Voting can close while the nominees are on the screen.
-  setInterval(showVoting, 1000);
+  setInterval(() => {
+    showVoting();
+    showVotes();
+  }, 1000);
 
   document.documentElement.dataset.presenting = '';
   draw();

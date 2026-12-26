@@ -29,6 +29,9 @@ import Layout from '../layouts/Layout.astro';
 
     {/* Tells the Host how the count of the Votes goes. Empty most of the time. */}
     <p id="notice" role="status" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 rounded border border-primary bg-surface-alt px-6 py-3 text-2xl whitespace-nowrap empty:hidden"></p>
+
+    {/* Tells the Host that the Votes in use are not fresh, and from when they are. Small, so that the audience does not notice. */}
+    <p id="stale" class="pointer-events-none fixed right-5 bottom-4 text-base text-ink-muted"></p>
   </main>
 
   <dialog id="clear-results" aria-labelledby="clear-results-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
@@ -64,7 +67,7 @@ import Layout from '../layouts/Layout.astro';
   <template data-screen="nominees">
     <section class="flex h-full gap-10 px-10 py-8">
       <div class="flex min-w-0 flex-1 flex-col">
-        <p class="text-center text-3xl text-ink-muted">Indicados</p>
+        <p class="text-center text-3xl text-ink-muted">Indicados<span data-slot="voters"></span></p>
         <h1 class="mt-1 line-clamp-2 shrink-0 pb-1 text-center text-6xl text-primary" data-slot="contest"></h1>
         <div class="nominees-area mt-6 min-h-0 flex-1">
           <ul class="nominees" data-slot="nominees"></ul>

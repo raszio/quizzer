@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countPlaces } from './places.ts';
+import { countPlaces, countVoters } from './places.ts';
 
 const nominee = (id: string) => ({ id, name: id, photoUrl: '', text: null });
 const contest = { id: 'risada', title: 'Melhor Risada', nominees: ['ana', 'bia', 'caio', 'davi', 'eva'].map(nominee) };
@@ -50,4 +50,12 @@ test('Votes in other Contests do not count, nor use up the Guest\'s Vote in this
 
 test('rows for unknown Nominees are ignored, as if they did not exist', () => {
   assert.deepEqual(summary([vote('g1', 'zeca'), vote('g2', 'zeca'), vote('g1', 'ana')]), ['1: 1 ana']);
+});
+
+test('the Guests who voted are counted once, with the same rules', () => {
+  assert.equal(countVoters(contest, []), 0);
+  assert.equal(countVoters(contest, votes({ ana: 2, bia: 5 })), 7);
+  assert.equal(countVoters(contest, [
+    vote('g1', 'ana'), vote('g1', 'bia'), vote('g2', 'zeca'), vote('g3', 'ana', 'atraso'), vote('g4', 'ana'),
+  ]), 2);
 });
