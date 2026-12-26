@@ -10,6 +10,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
+    "mock": "node src/n8n/mock/start.ts",
     "check": "astro check",
     "test": "node --test 'src/**/*.test.ts'"
   },

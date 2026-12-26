@@ -19,6 +19,7 @@ You need Node.js 22.12 or newer. Run these from the repo root:
 | :----------------------- | :------------------------------------------------------- |
 | `npm install`            | Install dependencies                                     |
 | `npm run dev`            | Start the dev server at `localhost:4321`                 |
+| `npm run mock`           | Start a local stand-in for N8N at `localhost:5678`       |
 | `npm run build`          | Build the site to `astro/dist/`                          |
 | `npm run preview`        | Preview the build locally                                |
 | `npm run lint`           | Lint the code with ESLint                                |
@@ -26,6 +27,12 @@ You need Node.js 22.12 or newer. Run these from the repo root:
 | `npm test -w astro`      | Run the tests (`src/**/*.test.ts`), one of which builds the site |
 
 CI runs lint, typecheck, tests and the build on every push to `main` and every pull request.
+
+## N8N
+
+[docs/n8n-contract.md](docs/n8n-contract.md) describes the four webhooks the site calls and how to build them in N8N. `npm run mock` follows the same contract with invented data, and can also [fail or answer slowly](docs/n8n-contract.md#the-local-mock).
+
+The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. For the published site, set it in the build's environment, never in this repository. Without it the site still builds, but cannot reach N8N.
 
 ## Structure
 
@@ -35,9 +42,12 @@ CI runs lint, typecheck, tests and the build on every push to `main` and every p
 │   ├── public/         # favicon
 │   └── src/
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
+│       ├── n8n/        # typed client for N8N, phone numbers, and the mock
 │       ├── pages/      # index.astro (voting), show.astro (presentation)
 │       └── styles/     # global.css: the black and gold role tokens
-├── docs/adr/           # architecture decisions
+├── docs/
+│   ├── adr/            # architecture decisions
+│   └── n8n-contract.md # the N8N tables and webhooks
 └── GLOSSARY.md         # the project's terms
 ```
 

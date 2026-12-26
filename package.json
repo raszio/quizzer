@@ -9,6 +9,7 @@
     "dev": "npm run dev -w astro",
     "build": "npm run build -w astro",
     "preview": "npm run preview -w astro",
+    "mock": "npm run mock -w astro --",
     "lint": "eslint ."
   },
   "devDependencies": {
