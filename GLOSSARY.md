@@ -12,7 +12,7 @@ _Avoid_: edition, ceremony, party
 In Portuguese: Evento.
 
 **Contest**:
-One award of an **Event**, which **Guests** decide by choosing one of its **Nominees**.
+One award of an **Event**, with a title and an optional short description, which **Guests** decide by choosing one of its **Nominees**.
 _Avoid_: category, award, poll
 In Portuguese: Categoria.
 

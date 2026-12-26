@@ -80,6 +80,8 @@ function drawContest(contest: Contest): HTMLElement {
   const title = part(section, 'contest-title');
   title.id = `contest-${contest.id}`;
   title.textContent = contest.title;
+  part(section, 'contest-description').textContent = contest.description;
+  part(section, 'contest-description').hidden = !contest.description;
   section.setAttribute('aria-labelledby', title.id);
   part(section, 'nominees').replaceChildren(...contest.nominees.map((nominee) => drawNominee(contest, nominee)));
   return section;

@@ -53,6 +53,7 @@ Data tables have no "unique" setting **[source]**, so check uniqueness yourself 
 | `contest_id` | string | Unique across all events |
 | `event_id` | string | The event it belongs to |
 | `title` | string | Name shown on the site |
+| `description` | string | Optional short text under the title. Leave it empty for none |
 | `position` | number | Order in the event: 1, 2, 3… |
 
 ### `nominees`
@@ -219,7 +220,7 @@ These errors can come from more than one endpoint:
 | `now` | string | The time in N8N when it answers, in UTC. See [Closing time](#closing-time-and-time-zone) |
 | `guest` | object | `id` and `firstName`. Never the phone number |
 | `event` | object | `id`, `title` and `closesAt` |
-| `contests` | list | By `position`. Each has `id`, `title` and `nominees` |
+| `contests` | list | By `position`. Each has `id`, `title`, `description` (`null` if there is none) and `nominees` |
 | `contests[].nominees` | list | By `position`. Each has `id`, `name`, `photoUrl` and `text` (`null` if there is none) |
 | `votes` | list | One entry per contest this guest has voted in: `contestId` and `nomineeId`. Empty list if none |
 
@@ -254,6 +255,7 @@ Response, status `200`:
     {
       "id": "exemplo-risada",
       "title": "Melhor Risada",
+      "description": "Contagia a sala inteira",
       "nominees": [
         {
           "id": "exemplo-risada-carla",
@@ -272,6 +274,7 @@ Response, status `200`:
     {
       "id": "exemplo-atraso",
       "title": "Maior Atraso",
+      "description": null,
       "nominees": [
         {
           "id": "exemplo-atraso-bruno",
@@ -372,6 +375,7 @@ return reply(200, {
   contests: contests.map((contest) => ({
     id: text(contest.contest_id),
     title: text(contest.title),
+    description: text(contest.description) || null,
     nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
       .sort(byPosition)
       .map((row) => ({
@@ -715,6 +719,7 @@ Response, status `200`:
     {
       "id": "fechado-foto",
       "title": "Melhor Foto",
+      "description": null,
       "nominees": [
         {
           "id": "fechado-foto-elisa",
@@ -798,6 +803,7 @@ return reply(200, {
     .map((contest) => ({
       id: text(contest.contest_id),
       title: text(contest.title),
+      description: text(contest.description) || null,
       nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
         .sort(byPosition)
         .map((row) => ({
@@ -938,11 +944,11 @@ Load these rows to try the examples, and delete them afterwards. `active` is `fa
 
 `contests`
 
-| contest_id | event_id | title | position |
-| :-- | :-- | :-- | :-- |
-| exemplo-risada | exemplo | Melhor Risada | 1 |
-| exemplo-atraso | exemplo | Maior Atraso | 2 |
-| fechado-foto | exemplo-fechado | Melhor Foto | 1 |
+| contest_id | event_id | title | description | position |
+| :-- | :-- | :-- | :-- | :-- |
+| exemplo-risada | exemplo | Melhor Risada | Contagia a sala inteira | 1 |
+| exemplo-atraso | exemplo | Maior Atraso | | 2 |
+| fechado-foto | exemplo-fechado | Melhor Foto | | 1 |
 
 `nominees`
 

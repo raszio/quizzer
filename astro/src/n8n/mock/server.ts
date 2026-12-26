@@ -52,6 +52,7 @@ function eventWithContests({ tables, now, origin }: Context, event: Tables['even
     contests: tables.contests.filter((c) => c.event_id === event.event_id).sort(byPosition).map((c) => ({
       id: c.contest_id,
       title: c.title,
+      description: c.description || null,
       nominees: tables.nominees.filter((n) => n.contest_id === c.contest_id).sort(byPosition).map((n) => ({
         id: n.nominee_id, name: n.name, photoUrl: new URL(n.photo_url, origin).href, text: n.text || null,
       })),

@@ -63,6 +63,8 @@ export function drawScreen(step: Step, { data, photos, votingUrl }: ScreenContex
     case 'title':
       slot(screen, 'number').textContent = `Categoria ${data.contests.indexOf(step.contest) + 1} de ${data.contests.length}`;
       slot(screen, 'contest').textContent = step.contest.title;
+      slot(screen, 'description').textContent = step.contest.description;
+      slot(screen, 'description').hidden = !step.contest.description;
       break;
     case 'nominees':
       slot(screen, 'contest').textContent = step.contest.title;

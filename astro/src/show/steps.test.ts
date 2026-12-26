@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSteps, resumeAt, stepFrom, type Step } from './steps.ts';
 
-const contest = (id: string) => ({ id, title: `Título ${id}`, nominees: [] });
+const contest = (id: string) => ({ id, title: `Título ${id}`, description: null, nominees: [] });
 const steps = buildSteps([contest('risada'), contest('atraso')], {});
 const ids = steps.map((step) => step.id);
 

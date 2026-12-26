@@ -9,7 +9,7 @@ import { runShow } from './run.ts';
 import { sessionStore } from './session.ts';
 import { voteCopy } from './vote-copy.ts';
 
-const contest = (id: string) => ({ id, title: id, nominees: ['ana', 'bia'].map((name) => ({ id: `${id}-${name}`, name, photoUrl: '', text: null })) });
+const contest = (id: string) => ({ id, title: id, description: null, nominees: ['ana', 'bia'].map((name) => ({ id: `${id}-${name}`, name, photoUrl: '', text: null })) });
 const data: ShowData = {
   now: '2026-12-31T20:00:00.000Z',
   event: { id: 'gala', title: 'Gala', closesAt: '2026-12-31T23:30:00-03:00' }, contests: [contest('risada'), contest('atraso')], guestCount: 3,

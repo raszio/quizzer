@@ -18,6 +18,7 @@ export interface Nominee {
 export interface Contest {
   id: string;
   title: string;
+  description: string | null;
   nominees: Nominee[];
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { countPlaces, countGuests } from './places.ts';
 
 const nominee = (id: string) => ({ id, name: id, photoUrl: '', text: null });
-const contest = { id: 'risada', title: 'Melhor Risada', nominees: ['ana', 'bia', 'caio', 'duda', 'eva'].map(nominee) };
+const contest = { id: 'risada', title: 'Melhor Risada', description: null, nominees: ['ana', 'bia', 'caio', 'duda', 'eva'].map(nominee) };
 
 const vote = (guestId: string, nomineeId: string, contestId = 'risada') =>
   ({ guestId, nomineeId, contestId, votedAt: '2026-12-20T12:00:00.000Z' });
