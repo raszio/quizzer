@@ -34,6 +34,15 @@ CI runs lint, typecheck, tests and the build on every push to `main` and every p
 
 The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a build variable (see below), never from this repository. Without it the site still builds, but cannot reach N8N.
 
+## Running the Show
+
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show does not need the network.
+
+- Right arrow, space, Page Down or a click: next step.
+- Left arrow or Page Up: previous step.
+
+A reload returns to the same step, and the password is kept until the browser tab is closed.
+
 ## Structure
 
 ```text
@@ -43,6 +52,7 @@ The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it 
 │   └── src/
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
 │       ├── n8n/        # typed client for N8N, phone numbers, and the mock
+│       ├── show/       # the Show: steps, screens, photos, and what a reload keeps
 │       ├── pages/      # index.astro (voting), show.astro (presentation), 404.astro
 │       └── styles/     # global.css: the black and gold role tokens
 ├── cloudflare.config.ts  # how Cloudflare serves the site
