@@ -7,8 +7,6 @@ dist/
 
 # Astro
 .astro/
-.unlighthouse/
-sitespeed-result/
 temp/
 
 optional-path-to-log-file

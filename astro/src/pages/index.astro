@@ -1,4 +1,12 @@
 ---
-import HomePage from '../views/HomePage.astro';
+// The voting page, opened by Guests on their phones.
+import Layout from '../layouts/Layout.astro';
 ---
-<HomePage />
+<Layout title="Votação" description="Vote nos indicados do GG Awards 2026.">
+  <main class="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
+    <p class="font-heading text-2xl text-primary">GG Awards 2026</p>
+    <h1 class="mt-4 text-5xl sm:text-6xl">Votação</h1>
+    <div class="mt-8 h-px w-24 bg-primary" aria-hidden="true"></div>
+    <p class="mt-8 text-lg text-ink-muted">A votação abre em breve, aqui mesmo.</p>
+  </main>
+</Layout>
