@@ -2,7 +2,7 @@
 // grouped by where it is used. Changed by a developer, not in the CMS. Page
 // copy lives in src/content/pages/<locale>/ and is edited in the CMS
 // (docs/adr/0007-page-copy-out-of-astro-files.md). English names of domain
-// terms follow CONTEXT.md.
+// terms follow GLOSSARY.md.
 //
 // Every Locale the template knows has its strings here, so turning one on in
 // site.config.ts needs no new strings.

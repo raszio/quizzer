@@ -2,7 +2,7 @@
 
 Starting template for client websites, built with [Astro](https://astro.build) and Tailwind CSS v4. It comes with a CMS ([Sveltia](https://sveltiacms.app)), a blog, a Central de ajuda (help center), Políticas, site search, a contact form, SEO and structured data, a cookie banner, and optional English.
 
-Start a client site with **Use this template** on GitHub, then follow the [setup checklist](#setup-checklist). Domain terms (Page copy, Dados da empresa, asset bucket, Locale…) are defined in [CONTEXT.md](CONTEXT.md), and the decisions behind the code are in [docs/adr/](docs/adr/).
+Start a client site with **Use this template** on GitHub, then follow the [setup checklist](#setup-checklist). Domain terms (Page copy, Dados da empresa, asset bucket, Locale…) are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind the code are in [docs/adr/](docs/adr/).
 
 ## Setup checklist
 

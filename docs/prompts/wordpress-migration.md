@@ -23,7 +23,7 @@ NOTES:     none
 (WP_EXPORT: the XML path, or "none". NOTES: client-specific requests, e.g. "the client will use Sveltia", "keep the contact form", "add English".)
 ---
 
-Migrate SITE_URL from WordPress to Astro, using this repo's template and its conventions (README.md, CONTEXT.md, docs/adr/). The stack is fixed: Astro + Tailwind as set up in this repo. Write the plan, tickets and commits in English; the site's content stays in its original language.
+Migrate SITE_URL from WordPress to Astro, using this repo's template and its conventions (README.md, GLOSSARY.md, docs/adr/). The stack is fixed: Astro + Tailwind as set up in this repo. Write the plan, tickets and commits in English; the site's content stays in its original language.
 
 Preflight. Check these first and stop and tell me if any fails:
 - The Claude in Chrome extension is connected (needed for screenshots of the live site).
