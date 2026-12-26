@@ -7,7 +7,7 @@ The site of GG Awards 2026, a live awards night for about 30 friends on New Year
 
 It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Cloudflare at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
-On `/`, guests can identify themselves and see the contests and their votes. Casting votes and the presentation are still to be built, in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
+On `/`, guests identify themselves, see the contests and cast their votes. The presentation is still to be built, in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
 > **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses.
 
