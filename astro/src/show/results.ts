@@ -1,26 +1,25 @@
 // The results of the Reveals that have started. They must never change, so they
 // are kept in localStorage, which also survives a closed tab or browser. Only
 // the Host removes them, on purpose, to rehearse again.
+import { jsonStore, type StorageSource } from '../storage.ts';
 import type { Place } from './places.ts';
 
-/** By Contest ID. An empty list is a Contest without Votes; a missing one has not been counted. */
-export type Results = Record<string, Place[]>;
+export interface ContestResult {
+  /** In the order to reveal them. Empty for a Contest without Votes. */
+  places: Place[];
+  /** When the Votes were read, in milliseconds, if N8N did not answer at the Reveal and they came from the copy. */
+  staleSince?: number;
+}
 
-export function showResults(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, eventId: string) {
-  const key = `gg-awards:results:${eventId}`;
+/** By Contest ID. A Contest that has not been counted is missing. */
+export type Results = Record<string, ContestResult>;
 
-  function load(): Results {
-    try {
-      return JSON.parse(storage.getItem(key) ?? '{}');
-    } catch {
-      return {};
-    }
-  }
-
+export function resultStore(storage: StorageSource, eventId: string) {
+  const store = jsonStore<Results>(storage, `gg-awards:results:${eventId}`, {});
   return {
-    load,
+    load: store.load,
     /** Does nothing when the Contest already has a result. */
-    keep: (contestId: string, places: Place[]) => storage.setItem(key, JSON.stringify({ [contestId]: places, ...load() })),
-    clear: () => storage.removeItem(key),
+    keep: (contestId: string, result: ContestResult) => store.save({ [contestId]: result, ...store.load() }),
+    clear: store.clear,
   };
 }

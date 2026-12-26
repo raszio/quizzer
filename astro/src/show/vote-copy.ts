@@ -2,6 +2,7 @@
 // have voted, and a Reveal falls back on it when N8N does not answer. It is in
 // localStorage, so it survives a reload or a closed tab.
 import type { CallOptions, HostError, Result, VoteRow } from '../n8n/client.ts';
+import { jsonStore, type StorageSource } from '../storage.ts';
 
 /** How often to read the Votes in the background. */
 export const REFRESH_MS = 60_000;
@@ -20,22 +21,14 @@ export type RevealVotes = Result<{ votes: VoteRow[]; staleSince?: number }, Host
 
 /** `read` asks N8N for the Votes of this Event. */
 export function voteCopy(
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, eventId: string,
+  storage: StorageSource, eventId: string,
   read: (options?: CallOptions) => Promise<Result<{ votes: VoteRow[] }, HostError>>, now = Date.now,
 ) {
-  const key = `gg-awards:votes:${eventId}`;
-  let latest = load();
+  const store = jsonStore<VoteCopy | undefined>(storage, `gg-awards:votes:${eventId}`, undefined);
+  let latest = store.load();
   let requests = 0;
   /** Answers to this request and the ones before it come too late to be kept. */
   let settled = 0;
-
-  function load(): VoteCopy | undefined {
-    try {
-      return JSON.parse(storage.getItem(key) ?? 'null') ?? undefined;
-    } catch {
-      return undefined;
-    }
-  }
 
   async function request(options?: CallOptions) {
     const number = ++requests;
@@ -44,7 +37,7 @@ export function voteCopy(
     if (result.ok && number > settled) {
       settled = number;
       latest = { votes: result.data.votes, readAt };
-      storage.setItem(key, JSON.stringify(latest));
+      store.save(latest);
     }
     return result;
   }
@@ -66,7 +59,7 @@ export function voteCopy(
     clear() {
       settled = requests;
       latest = undefined;
-      storage.removeItem(key);
+      store.clear();
     },
   };
 }

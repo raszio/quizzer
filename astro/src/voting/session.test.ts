@@ -181,15 +181,15 @@ test('a Guest chooses a Nominee, confirms, and the Vote is stored', async () => 
   const { session, contests, voteIn, sent } = await visitContests();
   assert.equal(contests().remaining, 4);
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
-  const ballot = contests().ballot!;
-  assert.deepEqual([ballot.status, ballot.contest.title, ballot.nominee.name], ['confirm', 'Karaokê de Ouro', 'Gabi']);
+  const pending = contests().pending!;
+  assert.deepEqual([pending.status, pending.contest.title, pending.nominee.name], ['confirm', 'Karaokê de Ouro', 'Gabi']);
   assert.deepEqual(sent, [], 'nothing is sent before the confirmation');
 
   const sending = session.sendVote();
-  assert.equal(contests().ballot?.status, 'sending');
+  assert.equal(contests().pending?.status, 'sending');
   assert.equal(voteIn('gala-karaoke'), undefined, 'not cast before N8N answers');
   await sending;
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
   assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-gabi');
   assert.equal(contests().remaining, 3);
 
@@ -211,7 +211,7 @@ test('a Vote can be cancelled until it is sent, and not changed after it is stor
   const { session, contests, voteIn, sent } = await visitContests();
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   session.cancelVote();
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
   await session.sendVote();
   assert.deepEqual(sent, []);
 
@@ -219,10 +219,10 @@ test('a Vote can be cancelled until it is sent, and not changed after it is stor
   const sending = session.sendVote();
   session.cancelVote();
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
-  assert.equal(contests().ballot?.status, 'sending', 'neither works while it is being sent');
+  assert.equal(contests().pending?.status, 'sending', 'neither works while it is being sent');
   await sending;
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
   assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-paulo');
 });
 
@@ -231,13 +231,13 @@ test('when N8N does not answer, the Vote is not shown as cast and can be sent ag
   mock.control({ fail: ['vote'] });
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   await session.sendVote();
-  assert.equal(contests().ballot?.status, 'unanswered');
+  assert.equal(contests().pending?.status, 'unanswered');
   assert.equal(voteIn('gala-karaoke'), undefined);
   assert.equal(contests().remaining, 4);
 
   mock.control({ fail: false });
   await session.sendVote();
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
   assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-gabi');
 });
 
@@ -246,7 +246,7 @@ test('a Vote that was stored without the answer arriving succeeds when sent agai
   mock.control({ delayMs: 300 });
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   await session.sendVote();
-  assert.equal(contests().ballot?.status, 'unanswered');
+  assert.equal(contests().pending?.status, 'unanswered');
 
   mock.control({ delayMs: 0 });
   await session.sendVote();
@@ -262,7 +262,7 @@ test('an earlier Vote from another device is shown instead of the new one', asyn
 
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   await session.sendVote();
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
   assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-paulo');
   assert.deepEqual(contests().earlier, ['gala-karaoke']);
   assert.equal(contests().remaining, 3);
@@ -285,58 +285,121 @@ test('a Vote N8N cannot accept is reported as not stored', async () => {
   contests().data.contests.find(({ id }) => id === 'gala-karaoke')!.nominees[0].id = 'removido';
   session.choose('gala-karaoke', 'removido');
   await session.sendVote();
-  assert.equal(contests().ballot?.status, 'refused');
+  assert.equal(contests().pending?.status, 'refused');
   assert.equal(voteIn('gala-karaoke'), undefined);
 });
 
-const CLOSES_AT = Date.parse('2036-12-31T23:30:00-03:00');
+const BEFORE = '2036-12-31T23:29:59-03:00';
+const CLOSES_AT = '2036-12-31T23:30:00-03:00';
+const HOUR = 3_600_000;
 
-test('voting is closed from the closing time on, also while the page is open', async () => {
-  let time = CLOSES_AT - 1;
-  const { session, contests, views, sent } = await visitContests({ clock: () => time });
+/** N8N's time, and a phone whose clock is `fastBy` milliseconds ahead of it. */
+function time(start: string, fastBy = 0) {
+  let now = Date.parse(start);
+  const set = (moment: string | number) => {
+    now = new Date(moment).getTime();
+    mock.control({ now: new Date(now).toISOString() });
+  };
+  set(start);
+  return { set, clock: () => now + fastBy };
+}
+
+for (const [phone, fastBy] of [['right', 0], ['a day fast', 24 * HOUR], ['a day slow', -24 * HOUR]] as const) {
+  test(`with a clock that is ${phone}, voting is open until the closing time in N8N and closed from then on`, async () => {
+    const { set, clock } = time(BEFORE, fastBy);
+    const { session, contests, views, voteIn, sent } = await visitContests({ clock });
+    assert.equal(contests().closed, false);
+    session.choose('gala-karaoke', 'gala-karaoke-gabi');
+    await session.sendVote();
+    assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-gabi');
+    const shown = views.length;
+    await session.checkClosing();
+    assert.equal(views.length, shown, 'nothing changed');
+
+    session.choose('gala-risada', 'gala-risada-hugo');
+    set(CLOSES_AT);
+    await session.checkClosing();
+    assert.equal(contests().closed, true);
+    assert.equal(contests().pending?.status, 'late', 'the Guest learns why the confirmation is gone');
+    await session.sendVote();
+    assert.deepEqual(sent, ['gala-karaoke-gabi']);
+    session.cancelVote();
+    session.choose('gala-risada', 'gala-risada-hugo');
+    assert.equal(contests().pending, null);
+
+    assert.equal((await visitContests({ clock })).contests().closed, true);
+  });
+}
+
+test('an Event that closed long ago opens closed', async () => {
+  assert.equal((await visitContests({ eventId: 'exemplo-fechado' })).contests().closed, true);
+});
+
+test('when N8N does not say whether voting has ended, it stays open and no Vote is shown as cast', async () => {
+  const { set, clock } = time(BEFORE);
+  const { session, contests, voteIn } = await visitContests({ clock });
+  session.choose('gala-karaoke', 'gala-karaoke-gabi');
+  set(CLOSES_AT);
+  mock.control({ fail: true });
+  await session.checkClosing();
   assert.equal(contests().closed, false);
-  const shown = views.length;
-  session.checkClosing();
-  assert.equal(views.length, shown, 'nothing changed');
-
-  session.choose('gala-karaoke', 'gala-karaoke-gabi');
-  time = CLOSES_AT;
-  session.checkClosing();
-  assert.equal(contests().closed, true);
-  assert.equal(contests().ballot?.status, 'late', 'the Guest learns why the confirmation is gone');
+  assert.equal(contests().pending?.status, 'confirm');
   await session.sendVote();
-  assert.deepEqual(sent, []);
-  session.cancelVote();
-  session.choose('gala-karaoke', 'gala-karaoke-gabi');
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending?.status, 'unanswered');
+  assert.equal(voteIn('gala-karaoke'), undefined);
+  assert.equal(contests().remaining, 4);
 
-  assert.equal((await visitContests({ clock: () => time })).contests().closed, true);
-  const past = await visitContests({ eventId: 'exemplo-fechado' });
-  assert.equal(past.contests().closed, true);
+  mock.control({ fail: false });
+  await session.sendVote();
+  assert.equal(contests().closed, true, 'N8N refused it as late');
+  assert.equal(contests().pending?.status, 'late');
+  assert.equal(voteIn('gala-karaoke'), undefined);
+});
+
+test('a page where voting is closed opens it again when N8N says so', async () => {
+  const { set, clock } = time(CLOSES_AT);
+  const { session, contests } = await visitContests({ clock });
+  assert.equal(contests().closed, true);
+  await session.checkClosing();
+  assert.equal(contests().closed, true);
+  set(BEFORE);
+  await session.checkClosing({ again: true });
+  assert.equal(contests().closed, false);
+});
+
+test('an answer about the closing time that arrives after the number changed is ignored', async () => {
+  const { set, clock } = time(BEFORE);
+  const { session, now } = await visitContests({ clock });
+  set(CLOSES_AT);
+  const checking = session.checkClosing();
+  session.changeNumber();
+  await checking;
+  assert.equal(now().name, 'phone');
 });
 
 test('a Vote that N8N refuses as late closes voting', async () => {
   const { session, contests, voteIn } = await visitContests();
-  mock.control({ now: '2036-12-31T23:30:00-03:00' });
+  mock.control({ now: CLOSES_AT });
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   await session.sendVote();
   assert.equal(contests().closed, true);
-  assert.equal(contests().ballot?.status, 'late');
+  assert.equal(contests().pending?.status, 'late');
   assert.equal(voteIn('gala-karaoke'), undefined);
 });
 
 test('a Vote whose answer was lost before the closing time can still be checked after it', async () => {
-  let time = CLOSES_AT - 1;
-  const { session, contests, voteIn } = await visitContests({ clock: () => time, voteOptions: { timeoutMs: 100 } });
-  mock.control({ delayMs: 300, now: '2036-12-31T23:29:59-03:00' });
+  const { set, clock } = time(BEFORE);
+  const { session, contests, voteIn } = await visitContests({ clock, voteOptions: { timeoutMs: 100 } });
+  mock.control({ delayMs: 300 });
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   await session.sendVote();
 
-  time = CLOSES_AT;
-  mock.control({ delayMs: 0, now: '2036-12-31T23:30:00-03:00' });
-  session.checkClosing();
-  assert.equal(contests().ballot?.status, 'unanswered');
+  mock.control({ delayMs: 0 });
+  set(CLOSES_AT);
+  await session.checkClosing();
+  assert.equal(contests().closed, true);
+  assert.equal(contests().pending?.status, 'unanswered');
   await session.sendVote();
   assert.equal(voteIn('gala-karaoke'), 'gala-karaoke-gabi');
-  assert.equal(contests().ballot, null);
+  assert.equal(contests().pending, null);
 });

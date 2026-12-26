@@ -1,19 +1,17 @@
 // Runs the Show: the Host signs in, everything loads, and then the Host moves
-// through the steps. After that only the Votes need the network: they are read
-// every minute, and again at the start of a Reveal.
-import { n8n, type Contest, type HostError, type ShowData } from '../n8n';
+// through the steps. After that only the Votes and the closing time need the
+// network: the Votes are read every minute, and again at the start of a Reveal.
+import { eventIdIn, votingUrl } from '../address.ts';
+import { n8n, readClosing, watchClosing, type HostError, type ShowData } from '../n8n';
+import { setText } from '../text.ts';
 import { directionOfKey } from './controls.ts';
-import { loadPhotos } from './photos.ts';
-import { countPlaces, countVoters } from './places.ts';
-import { showResults } from './results.ts';
+import { downloadImage, loadPhotos } from './photos.ts';
+import { resultStore } from './results.ts';
+import { runShow, type Notice } from './run.ts';
 import { drawScreen } from './screens.ts';
-import { showSession } from './session.ts';
-import { buildSteps, resumeAt, stepFrom, type Direction } from './steps.ts';
+import { sessionStore, signIn } from './session.ts';
+import type { Step } from './steps.ts';
 import { REFRESH_MS, voteCopy } from './vote-copy.ts';
-import { isVotingOpen, votingUrl } from './voting.ts';
-
-/** After a reload the data is already in the session, so do not keep the audience waiting for N8N. */
-const RELOAD_TIMEOUT_MS = 4_000;
 
 const PROBLEMS: Record<HostError['code'], string> = {
   wrong_password: 'Senha incorreta. Confira e tente de novo.',
@@ -23,7 +21,8 @@ const PROBLEMS: Record<HostError['code'], string> = {
   unavailable: 'O servidor não respondeu. Confira a internet e tente de novo.',
 };
 
-const COUNT_PROBLEMS: Record<HostError['code'], string> = {
+const NOTICES: Record<Notice, string> = {
+  counting: 'Contando os votos…',
   wrong_password: 'A senha da apresentação mudou. Recarregue a página para entrar de novo.',
   invalid_request: 'Não foi possível contar os votos. Recarregue a página.',
   event_not_found: 'O evento não foi encontrado, então não há votos para contar.',
@@ -32,22 +31,18 @@ const COUNT_PROBLEMS: Record<HostError['code'], string> = {
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = find<HTMLFormElement>('sign-in');
-const password = find<HTMLInputElement>('password');
+const passwordField = find<HTMLInputElement>('password');
 const problem = find('problem');
 const loading = find('loading');
 const progress = find('progress');
+const missingPhotos = find<HTMLDialogElement>('missing-photos');
 const stage = find('stage');
-const notice = find('notice');
+const noticeLine = find('notice');
 const stale = find('stale');
 const clearResults = find<HTMLDialogElement>('clear-results');
 
-const eventId = new URLSearchParams(location.search).get('event')?.trim() || undefined;
-const session = showSession(sessionStorage, eventId);
-
-/** Leaves an unchanged text alone, so that screen readers do not repeat it. */
-function setText(element: HTMLElement, text: string) {
-  if (element.textContent !== text) element.textContent = text;
-}
+const eventId = eventIdIn(location.href);
+const session = sessionStore(() => sessionStorage, eventId);
 
 function display(part: HTMLElement) {
   for (const each of [form, loading, stage]) each.hidden = each !== part;
@@ -56,24 +51,17 @@ function display(part: HTMLElement) {
 function askPassword(message = '') {
   display(form);
   problem.textContent = message;
-  password.setAttribute('aria-invalid', String(message === PROBLEMS.wrong_password));
-  password.focus();
-  password.select();
+  passwordField.setAttribute('aria-invalid', String(message === PROBLEMS.wrong_password));
+  passwordField.focus();
+  passwordField.select();
 }
 
-async function open(typed: string) {
-  const { data: copy } = session.load();
+async function openShow(password: string) {
   progress.textContent = '';
   display(loading);
-  const result = await n8n.show({ password: typed, eventId }, copy && { timeoutMs: RELOAD_TIMEOUT_MS });
-  if (result.ok) {
-    session.save({ password: typed, data: result.data });
-    return present(result.data, typed);
-  }
-  const { code } = result.error;
-  if (code === 'unavailable' && copy) return present(copy, typed);
-  if (code !== 'unavailable') session.clear();
-  askPassword(PROBLEMS[code]);
+  const result = await signIn({ n8n, session, eventId }, password);
+  if (result.ok) await present(result.data.data, result.data.clockOffset, password);
+  else askPassword(PROBLEMS[result.error.code]);
 }
 
 /** Such as "Votos das 22:14", with the day when it is not today. */
@@ -84,39 +72,71 @@ function describeStale(readAt: number): string {
   return `Votos de ${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`;
 }
 
-async function present(data: ShowData, password: string) {
-  const copy = voteCopy(localStorage, data.event.id, (options) => n8n.votes({ password, eventId: data.event.id }, options));
+/** Opens a dialog and gives the `value` of the button that closed it: empty after the Escape key. */
+function ask(dialog: HTMLDialogElement): Promise<string> {
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true }));
+}
+
+/** The photos by Nominee ID. With `mayAsk`, the Host decides whether to try again those that failed. */
+async function preparePhotos({ contests }: ShowData, mayAsk: boolean): Promise<Map<string, HTMLImageElement>> {
+  const nominees = contests.flatMap((contest) => contest.nominees);
+  const photos = new Map<string, HTMLImageElement>();
+  let missing = nominees;
+  do {
+    const loaded = await loadPhotos(missing, downloadImage, (done, total) => {
+      progress.textContent = total ? `${done} de ${total} fotos` : '';
+    });
+    for (const [id, photo] of loaded) photos.set(id, photo);
+    missing = nominees.filter(({ id }) => !photos.has(id));
+    find('missing-photos-title').textContent = missing.length === 1
+      ? `1 de ${nominees.length} fotos não carregou`
+      : `${missing.length} de ${nominees.length} fotos não carregaram`;
+  } while (missing.length && mayAsk && await ask(missingPhotos) !== 'continue');
+  return photos;
+}
+
+async function present(data: ShowData, clockOffset: number, password: string) {
+  const copy = voteCopy(() => localStorage, data.event.id, (options) => n8n.votes({ password, eventId: data.event.id }, options));
   // Before the photos, so that there is a copy as early as possible.
   void copy.refresh();
-  setInterval(() => void copy.refresh(), REFRESH_MS);
-  const photos = await loadPhotos(data.contests, (done, total) => {
-    progress.textContent = total ? `${done} de ${total} fotos` : '';
+  const closing = watchClosing({ closesAt: data.event.closesAt, offset: clockOffset }, async () => {
+    const result = await n8n.show({ password, eventId: data.event.id });
+    if (!result.ok) return null;
+    const answer = readClosing(result.data);
+    session.save({ data: result.data, clockOffset: answer.offset });
+    return answer;
   });
-  const context = { data, photos, votingUrl: votingUrl(location.href, eventId) };
-  const results = showResults(localStorage, data.event.id);
-  /** A Contest gets its Reveal's steps once its Votes are counted. */
-  const steps = () => buildSteps(data.contests, results.load());
-  let current = resumeAt(steps(), session.load().stepId);
-  let counting = false;
+  setInterval(() => {
+    void copy.refresh();
+    // Also when voting is closed: the closing time can be extended.
+    void closing.check({ again: true });
+  }, REFRESH_MS);
 
-  function showVoting() {
-    const open = isVotingOpen(data.event.closesAt, Date.now());
-    for (const invitation of stage.querySelectorAll<HTMLElement>('[data-voting]')) invitation.hidden = !open;
+  const run = runShow({
+    data, copy, session,
+    results: resultStore(() => localStorage, data.event.id),
+    onStep: draw,
+    onNotice: (notice) => { noticeLine.textContent = NOTICES[notice]; },
+  });
+  // In the middle of the Show, a reload must not stop at a question.
+  const photos = await preparePhotos(data, run.step().kind === 'opening');
+  const context = { data, photos, votingUrl: votingUrl(location.href) };
+
+  function draw(step: Step) {
+    noticeLine.textContent = '';
+    stage.replaceChildren(drawScreen(step, context));
+    update();
+    offerToClear();
   }
 
-  /** Updates what the screen says about the Votes, without drawing it again. */
-  function showVotes() {
-    const latest = copy.latest();
-    let staleSince: number | undefined;
-    if (current.kind === 'nominees' && latest) {
-      const count = countVoters(current.contest, latest.votes);
-      // Guests can be added after the data was loaded.
-      setText(stage.querySelector('[data-slot="voters"]')!, ` · ${count} de ${Math.max(count, data.guestCount)} votaram`);
-      if (!copy.isFresh()) staleSince = latest.readAt;
-    } else if (current.kind === 'place' || current.kind === 'no-votes') {
-      // A result does not change, so neither does its mark.
-      staleSince = session.load().staleReveals?.[current.contest.id];
-    }
+  /** Brings what changes with time up to date, without drawing the screen again. */
+  function update() {
+    for (const invitation of stage.querySelectorAll<HTMLElement>('[data-voting]')) invitation.hidden = !closing.isOpen();
+    const { voted, staleSince } = run.votes();
+    const votedCount = stage.querySelector('[data-slot="voted"]');
+    if (votedCount && voted) setText(votedCount, ` · ${voted.count} de ${voted.guests} votaram`);
     setText(stale, staleSince === undefined ? '' : describeStale(staleSince));
   }
 
@@ -124,51 +144,15 @@ async function present(data: ShowData, password: string) {
   function offerToClear() {
     const offer = stage.querySelector<HTMLElement>('[data-stored-results]');
     if (!offer) return;
-    const count = Object.keys(results.load()).length;
+    const count = run.storedResults();
     offer.hidden = count === 0;
     offer.querySelector('span')!.textContent = `Resultados guardados: ${count} de ${data.contests.length} categorias`;
-    offer.querySelector('button')!.addEventListener('click', (event) => {
+    offer.querySelector('button')!.addEventListener('click', async (event) => {
       event.stopPropagation();
-      clearResults.returnValue = '';
-      clearResults.showModal();
+      if (await ask(clearResults) === 'clear') run.clearResults();
+      // Also takes the focus off the button, so that Space moves the Show again.
+      draw(run.step());
     });
-  }
-
-  function draw() {
-    notice.textContent = '';
-    stage.replaceChildren(drawScreen(current, context));
-    showVoting();
-    showVotes();
-    offerToClear();
-  }
-
-  /** Counts the Votes and fixes the result. False when they could not be read; the Host can try again. */
-  async function startReveal(contest: Contest): Promise<boolean> {
-    counting = true;
-    notice.textContent = 'Contando os votos…';
-    try {
-      const votes = await copy.forReveal();
-      if (votes.ok) {
-        const { votes: rows, staleSince } = votes.data;
-        results.keep(contest.id, countPlaces(contest, rows));
-        if (staleSince !== undefined) session.save({ staleReveals: { ...session.load().staleReveals, [contest.id]: staleSince } });
-      } else notice.textContent = COUNT_PROBLEMS[votes.error.code];
-      return votes.ok;
-    } finally {
-      counting = false;
-    }
-  }
-
-  async function move(direction: Direction) {
-    if (counting) return;
-    if (direction === 1 && current.kind === 'nominees' && !results.load()[current.contest.id]) {
-      if (!await startReveal(current.contest)) return;
-    }
-    const next = stepFrom(steps(), current.id, direction);
-    if (next.id === current.id) return;
-    current = next;
-    session.save({ stepId: current.id });
-    draw();
   }
 
   document.addEventListener('keydown', (event) => {
@@ -178,41 +162,30 @@ async function present(data: ShowData, password: string) {
     const direction = directionOfKey(event);
     if (!direction) return;
     event.preventDefault();
-    void move(direction);
+    void run.move(direction);
   });
-  stage.addEventListener('click', () => void move(1));
-  clearResults.addEventListener('close', () => {
-    if (clearResults.returnValue === 'clear') {
-      results.clear();
-      session.save({ staleReveals: {} });
-      // Votes of the rehearsal must not come back in the real Show.
-      copy.clear();
-      void copy.refresh();
-    }
-    // Also takes the focus off the button, so that Space moves the Show again.
-    draw();
-  });
-  // Voting can close while the nominees are on the screen.
+  stage.addEventListener('click', () => void run.move(1));
+  // Voting can close while the Nominees are on the screen.
   setInterval(() => {
-    showVoting();
-    showVotes();
+    void closing.check();
+    update();
   }, 1000);
 
   document.documentElement.dataset.presenting = '';
-  draw();
+  draw(run.step());
   display(stage);
 }
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  void open(password.value);
+  void openShow(passwordField.value);
 });
 
-const stored = session.load();
-if (stored.password) {
+const { password: storedPassword } = session.load();
+if (storedPassword) {
   // Ready to send again if N8N does not answer.
-  password.value = stored.password;
-  void open(stored.password);
+  passwordField.value = storedPassword;
+  void openShow(storedPassword);
 } else {
   askPassword();
 }

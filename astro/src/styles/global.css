@@ -29,6 +29,11 @@
   --font-heading: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
+/* The gold button of the main action. Add its size where it is used. */
+@utility primary-button {
+  @apply cursor-pointer rounded-lg bg-primary px-6 py-3 font-bold text-on-primary hover:bg-primary-hover;
+}
+
 @layer base {
   html {
     color-scheme: dark;

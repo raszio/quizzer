@@ -15,7 +15,7 @@ import Layout from '../layouts/Layout.astro';
         class="mt-2 rounded border border-ink-muted bg-surface-alt px-4 py-3 text-lg"
       />
       <p id="problem" role="alert" class="mt-3 min-h-7 text-lg text-danger"></p>
-      <button type="submit" class="mt-3 cursor-pointer rounded bg-primary px-6 py-3 text-lg font-bold text-on-primary hover:bg-primary-hover">
+      <button type="submit" class="primary-button mt-3 text-lg">
         Abrir apresentação
       </button>
     </form>
@@ -34,12 +34,22 @@ import Layout from '../layouts/Layout.astro';
     <p id="stale" class="pointer-events-none fixed right-5 bottom-4 text-base text-ink-muted"></p>
   </main>
 
+  {/* Before the opening screen, while the Host can still do something about it. */}
+  <dialog id="missing-photos" aria-labelledby="missing-photos-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
+    <h2 id="missing-photos-title" class="text-4xl text-primary"></h2>
+    <p class="mt-4 text-2xl">Tente de novo agora. Sem a foto, a apresentação mostra a inicial do nome.</p>
+    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl font-bold">
+      <button value="continue" class="cursor-pointer rounded-lg border border-ink-muted px-6 py-3">Continuar sem elas</button>
+      <button value="retry" autofocus class="primary-button">Tentar de novo</button>
+    </form>
+  </dialog>
+
   <dialog id="clear-results" aria-labelledby="clear-results-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
     <h2 id="clear-results-title" class="text-4xl text-primary">Limpar os resultados?</h2>
     <p class="mt-4 text-2xl">Os votos continuam guardados. Cada categoria será contada de novo na próxima revelação, e o resultado pode mudar.</p>
     <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl font-bold">
-      <button value="cancel" autofocus class="cursor-pointer rounded border border-ink-muted px-6 py-3">Cancelar</button>
-      <button value="clear" class="cursor-pointer rounded bg-primary px-6 py-3 text-on-primary hover:bg-primary-hover">Limpar resultados</button>
+      <button value="cancel" autofocus class="cursor-pointer rounded-lg border border-ink-muted px-6 py-3">Cancelar</button>
+      <button value="clear" class="primary-button">Limpar resultados</button>
     </form>
   </dialog>
 
@@ -67,7 +77,7 @@ import Layout from '../layouts/Layout.astro';
   <template data-screen="nominees">
     <section class="flex h-full gap-10 px-10 py-8">
       <div class="flex min-w-0 flex-1 flex-col">
-        <p class="text-center text-3xl text-ink-muted">Indicados<span data-slot="voters"></span></p>
+        <p class="text-center text-3xl text-ink-muted">Indicados<span data-slot="voted"></span></p>
         <h1 class="mt-1 line-clamp-2 shrink-0 pb-1 text-center text-6xl text-primary" data-slot="contest"></h1>
         <div class="nominees-area mt-6 min-h-0 flex-1">
           <ul class="nominees" data-slot="nominees"></ul>

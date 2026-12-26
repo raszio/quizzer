@@ -51,21 +51,21 @@ export function exampleTables(): Tables {
 const GALA_GUESTS = [
   'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Hugo', 'Inês', 'João',
   'Karina', 'Leo', 'Marina', 'Nando', 'Olívia', 'Paulo', 'Quésia', 'Rafa', 'Sofia', 'Tiago',
-  'Úrsula', 'Vítor', 'Wanda', 'Xande', 'Yara', 'Zeca', 'Alice', 'Beto', 'Clara', 'Davi',
+  'Úrsula', 'Vítor', 'Wanda', 'Xande', 'Yara', 'Zeca', 'Alice', 'Beto', 'Clara', 'Dalva',
 ];
 
 interface GalaContest {
   id: string;
   title: string;
   /** Number of the first Guest who voted; the next ones follow in order. */
-  firstVoter: number;
+  firstGuest: number;
   nominees: { name: string; votes: number; text?: string; photo?: string }[];
 }
 
 const GALA_CONTESTS: GalaContest[] = [
   {
     // A tie for 1st Place. Everyone but Ana and Bruno has voted.
-    id: 'gala-risada', title: 'Melhor Risada', firstVoter: 3,
+    id: 'gala-risada', title: 'Melhor Risada', firstGuest: 3,
     nominees: [
       { name: 'Carla', votes: 6, text: 'Ri antes de contar a piada' },
       { name: 'Hugo', votes: 9, text: 'Dá para ouvir da rua' },
@@ -75,7 +75,7 @@ const GALA_CONTESTS: GalaContest[] = [
   },
   {
     // Only two Nominees have votes, so there is no 3rd Place.
-    id: 'gala-atraso', title: 'Maior Atraso do Ano', firstVoter: 2,
+    id: 'gala-atraso', title: 'Maior Atraso do Ano', firstGuest: 2,
     nominees: [
       { name: 'Bruno', votes: 12, text: '"Já estou chegando"' },
       { name: 'Olívia', votes: 7 },
@@ -84,7 +84,7 @@ const GALA_CONTESTS: GalaContest[] = [
   },
   {
     // Nobody has voted.
-    id: 'gala-karaoke', title: 'Karaokê de Ouro', firstVoter: 2,
+    id: 'gala-karaoke', title: 'Karaokê de Ouro', firstGuest: 2,
     nominees: [
       { name: 'Gabi', votes: 0, text: 'Só canta refrão' },
       { name: 'Paulo', votes: 0 },
@@ -92,7 +92,7 @@ const GALA_CONTESTS: GalaContest[] = [
   },
   {
     // The most Nominees a Contest has. Fábio's photo does not exist.
-    id: 'gala-churrasco', title: 'Mestre do Churrasco', firstVoter: 2,
+    id: 'gala-churrasco', title: 'Mestre do Churrasco', firstGuest: 2,
     nominees: [
       { name: 'Ana', votes: 1 },
       { name: 'Diego', votes: 6, text: 'Trouxe a própria grelha' },
@@ -118,10 +118,10 @@ export function mockTables(): Tables {
     phone: `119${String(i + 1).padStart(8, '0')}`,
   }));
 
-  const votes = GALA_CONTESTS.flatMap(({ id, firstVoter, nominees }) => {
+  const votes = GALA_CONTESTS.flatMap(({ id, firstGuest, nominees }) => {
     const choices = nominees.flatMap(({ name, votes }) => Array<string>(votes).fill(`${id}-${slug(name)}`));
     return choices.map((nominee_id, i) => ({
-      event_id: 'gala', contest_id: id, nominee_id, guest_id: guests[firstVoter - 1 + i].guest_id,
+      event_id: 'gala', contest_id: id, nominee_id, guest_id: guests[firstGuest - 1 + i].guest_id,
     }));
   });
   // Diego's vote was stored twice. Only his first row counts, so Yara still has no votes.

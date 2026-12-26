@@ -1,5 +1,6 @@
 // What a Guest goes through on the voting page, without the DOM: page.ts draws
 // the views and reports what the Guest does.
+import { readClosing, watchClosing, type ClosingWatch } from '../n8n/closing.ts';
 import type { Contest, Identified, N8nClient, Nominee } from '../n8n/client.ts';
 import { normalizePhone } from '../n8n/phone.ts';
 
@@ -21,11 +22,11 @@ export type View =
     closed: boolean;
     /** IDs of the Contests where N8N kept an earlier Vote instead of the one just sent. */
     earlier: string[];
-    ballot: Ballot | null;
+    pending: PendingVote | null;
   };
 
-/** The Vote the Guest is casting. */
-export interface Ballot {
+/** The Vote the Guest is casting. N8N does not have it, as far as the page knows. */
+export interface PendingVote {
   contest: Contest;
   nominee: Nominee;
   /**
@@ -47,29 +48,25 @@ export interface SessionOptions {
   memory: PhoneMemory;
   /** Without it, the active Event. */
   eventId?: string;
-  /** The phone's clock, in milliseconds. */
+  /** The phone's clock, in milliseconds. It can be wrong. */
   now?: () => number;
   show(view: View): void;
 }
 
-export type Session = ReturnType<typeof createSession>;
-
-export function createSession({ n8n, memory, eventId, now = Date.now, show }: SessionOptions) {
+export function createSession({ n8n, memory, eventId, now, show }: SessionOptions) {
   let typed = '';
   /** The number to look up, and whether its owner already said the name is theirs. */
   let request = { phone: '', confirmed: false };
   let found: Identified | null = null;
   let busy = false;
-  let ballot: Ballot | null = null;
-  let closed = false;
+  let pending: PendingVote | null = null;
+  let closing: ClosingWatch | null = null;
   let earlier: string[] = [];
-
-  const isPastClosing = ({ event }: Identified) => now() >= Date.parse(event.closesAt);
 
   function forget() {
     found = null;
-    ballot = null;
-    closed = false;
+    pending = null;
+    closing = null;
     earlier = [];
   }
 
@@ -82,7 +79,7 @@ export function createSession({ n8n, memory, eventId, now = Date.now, show }: Se
     busy = false;
     if (result.ok) {
       found = result.data;
-      closed = isPastClosing(found);
+      closing = watchClosing(readClosing(found, now), askClosing(request.phone, found.event.id), now);
       if (request.confirmed) showContests();
       else show({ name: 'confirm', firstName: found.guest.firstName });
       return;
@@ -95,18 +92,25 @@ export function createSession({ n8n, memory, eventId, now = Date.now, show }: Se
     }
   }
 
+  const askClosing = (phone: string, id: string) => async () => {
+    const result = await n8n.identify({ phone, eventId: id });
+    return result.ok ? readClosing(result.data, now) : null;
+  };
+
+  const isClosed = () => !!closing && !closing.isOpen();
+
   const hasVoted = (contestId: string) => !!found?.votes.some((vote) => vote.contestId === contestId);
 
-  /** N8N holds this Vote, so the ballot is done. */
+  /** N8N holds this Vote, so it is no longer pending. */
   function store(contestId: string, nomineeId: string) {
     if (found) found = { ...found, votes: [...found.votes, { contestId, nomineeId }] };
-    ballot = null;
+    pending = null;
   }
 
   function showContests() {
     if (!found) return;
     const remaining = found.contests.filter(({ id }) => !hasVoted(id)).length;
-    show({ name: 'contests', phone: request.phone, data: found, remaining, closed, earlier, ballot });
+    show({ name: 'contests', phone: request.phone, data: found, remaining, closed: isClosed(), earlier, pending });
   }
 
   return {
@@ -142,26 +146,26 @@ export function createSession({ n8n, memory, eventId, now = Date.now, show }: Se
     choose(contestId: string, nomineeId: string) {
       const contest = found?.contests.find(({ id }) => id === contestId);
       const nominee = contest?.nominees.find(({ id }) => id === nomineeId);
-      if (!contest || !nominee || closed || hasVoted(contestId) || ballot?.status === 'sending') return;
-      ballot = { contest, nominee, status: 'confirm' };
+      if (!contest || !nominee || isClosed() || hasVoted(contestId) || pending?.status === 'sending') return;
+      pending = { contest, nominee, status: 'confirm' };
       showContests();
     },
-    /** Leaves the ballot. While its Vote is on the way it stays, and is shown again. */
+    /** Drops the pending Vote. One that is on its way stays, and is shown again. */
     cancelVote() {
-      if (!ballot) return;
-      if (ballot.status !== 'sending') ballot = null;
+      if (!pending) return;
+      if (pending.status !== 'sending') pending = null;
       showContests();
     },
     /** Sends the Vote the Guest confirmed, also again after `unanswered`. */
     async sendVote() {
-      if (!found || (ballot?.status !== 'confirm' && ballot?.status !== 'unanswered')) return;
-      const { contest, nominee } = ballot;
-      const sending: Ballot = { contest, nominee, status: 'sending' };
-      ballot = sending;
+      if (!found || (pending?.status !== 'confirm' && pending?.status !== 'unanswered')) return;
+      const { contest, nominee } = pending;
+      const sending: PendingVote = { contest, nominee, status: 'sending' };
+      pending = sending;
       showContests();
       const result = await n8n.vote({ phone: request.phone, eventId: found.event.id, contestId: contest.id, nomineeId: nominee.id });
       // The Guest changed the number meanwhile.
-      if (ballot !== sending) return;
+      if (pending !== sending) return;
 
       if (result.ok) {
         store(contest.id, result.data.vote.nomineeId);
@@ -169,21 +173,25 @@ export function createSession({ n8n, memory, eventId, now = Date.now, show }: Se
         store(contest.id, result.error.vote.nomineeId);
         earlier = [...earlier, contest.id];
       } else if (result.error.code === 'voting_closed') {
-        closed = true;
-        ballot = { contest, nominee, status: 'late' };
+        closing?.close();
+        pending = { contest, nominee, status: 'late' };
       } else {
-        ballot = { contest, nominee, status: result.error.code === 'unavailable' ? 'unanswered' : 'refused' };
+        pending = { contest, nominee, status: result.error.code === 'unavailable' ? 'unanswered' : 'refused' };
       }
       showContests();
     },
     /**
-     * Ends voting on the page when the closing time has passed. Call it often.
-     * A Vote already sent is left to N8N, which may have stored it in time.
+     * Ends voting on the page when N8N says that the closing time has passed.
+     * Call it often. With `again`, closed voting can also open, after the
+     * closing time was extended. A Vote already sent is left to N8N, which may
+     * have stored it in time.
      */
-    checkClosing() {
-      if (!found || !request.confirmed || closed || !isPastClosing(found)) return;
-      closed = true;
-      if (ballot?.status === 'confirm') ballot = { ...ballot, status: 'late' };
+    async checkClosing(options?: { again: boolean }) {
+      const watch = closing;
+      if (!watch || !request.confirmed) return;
+      // The Guest can change the number meanwhile.
+      if (!await watch.check(options) || watch !== closing) return;
+      if (isClosed() && pending?.status === 'confirm') pending = { ...pending, status: 'late' };
       showContests();
     },
     /** Loads everything again, after `unavailable` or a `refused` Vote. */

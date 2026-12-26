@@ -1,6 +1,6 @@
 # GG Awards
 
-The live awards site of a group of friends: guests vote on their phones before the ceremony, and the host presents the results on New Year's Eve. Site copy is in Brazilian Portuguese; code and docs are in English.
+The live awards site of a group of friends: guests vote on their phones before the show, and the host reveals the results on New Year's Eve. Site copy is in Brazilian Portuguese; code and docs are in English.
 
 ## Language
 

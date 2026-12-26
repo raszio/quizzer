@@ -27,9 +27,12 @@ function documentedRows(name: string): Json[] {
   return rows.map((cells) => Object.fromEntries(columns.map((column, i) => [column, cells[i]])));
 }
 
+/** The moment of every request in the examples: the `now` in their responses. */
+const NOW = '2026-12-26T15:00:00.000Z';
+
 let mock: Mock;
 before(async () => { mock = await startMock({ port: 0 }); });
-beforeEach(() => mock.control({ reset: true }));
+beforeEach(() => mock.control({ reset: true, now: NOW }));
 after(() => mock.close());
 
 test('the contract has examples of every endpoint, and all of them are read here', () => {
@@ -57,7 +60,50 @@ for (const { title, path, request, status, response } of examples) {
   test(`N8N code, ${path}: ${title}`, () => {
     assert.deepEqual(runWorkflow(path, request, exampleTables()), { status, response });
   });
+
+  test(`N8N code with numbers for IDs, ${path}: ${title}`, () => {
+    const { tables, withNumbers } = numericTables();
+    assert.deepEqual(runWorkflow(path, withNumbers(request), tables), { status, response: withNumbers(response) });
+  });
 }
+
+/**
+ * The example rows as a CSV import can leave them: IDs, phone numbers and the
+ * password are numbers, except in `votes`, where the workflow stores text.
+ * `withNumbers` puts the same IDs, as text, in a request or a response.
+ */
+function numericTables() {
+  const example = exampleTables();
+  const ids = [
+    ...example.events.map((row) => row.event_id), ...example.contests.map((row) => row.contest_id),
+    ...example.nominees.map((row) => row.nominee_id), ...example.guests.map((row) => row.guest_id),
+  ];
+  const numbers = new Map(ids.map((id, i) => [id, 101 + i]));
+  const tables = Object.fromEntries(Object.entries(example).map(([name, rows]) => [name, rows.map((row: object) => Object.fromEntries(
+    Object.entries(row).map(([column, value]) => {
+      const number = numbers.get(value) ?? (column === 'phone' ? Number(value) : undefined);
+      return [column, number === undefined ? value : name === 'votes' ? String(number) : number];
+    }),
+  ))])) as unknown as Tables;
+  const withNumbers = (json: Json): Json => JSON.parse(JSON.stringify(json), (_, value) => (numbers.has(value) ? String(numbers.get(value)) : value));
+  return { tables, withNumbers };
+}
+
+test('N8N code with numbers for IDs: also when the votes hold numbers', () => {
+  const { tables, withNumbers } = numericTables();
+  for (const vote of tables.votes as unknown as Json[]) for (const id of ['event_id', 'contest_id', 'nominee_id', 'guest_id']) vote[id] = Number(vote[id]);
+  for (const title of ['a guest who has voted in one contest', 'second vote in the same contest', 'all votes of an event']) {
+    const { path, request, status, response } = examples.find((e) => e.title === title)!;
+    assert.deepEqual(runWorkflow(path, withNumbers(request), tables), { status, response: withNumbers(response) }, title);
+  }
+});
+
+test('a closing time that cannot be read closes voting, as in the site and the mock', () => {
+  const { path, request } = examples.find((e) => e.title === 'a vote is stored')!;
+  const tables = exampleTables();
+  tables.events[0].closes_at = '31/12 às 23h30';
+  assert.deepEqual(runWorkflow(path, request, tables), { status: 403, response: { error: 'voting_closed', closesAt: '31/12 às 23h30' } });
+});
 
 test('N8N code and mock agree on the active Event, used when no Event is given', async () => {
   for (const [path, request] of [
@@ -90,6 +136,14 @@ test('N8N code: two equal votes that both passed the first check give one succes
 
 // Stand-ins for N8N, as far as the contract's code uses it.
 
+/** A clock that stands still at NOW. */
+class FixedDate extends Date {
+  constructor(value: string = NOW) {
+    super(value);
+  }
+  static now = () => Date.parse(NOW);
+}
+
 function nodes(body: Json, tables: Tables): Record<string, object[]> {
   const { events, contests, nominees, guests, votes } = tables;
   // "Always Output Data" gives one empty item when a table has no rows.
@@ -107,7 +161,7 @@ function runNode(name: string, inputs: Record<string, object[]>): Json {
     const items = inputs[node].map((json) => ({ json: structuredClone(json) }));
     return { all: () => items, first: () => items[0] };
   };
-  const output = new Function('$', code)($) as { json: Json }[];
+  const output = new Function('$', 'Date', code)($, FixedDate) as { json: Json }[];
   assert.equal(output.length, 1);
   return output[0].json;
 }

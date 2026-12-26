@@ -1,19 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CallOptions, HostError, Result, VoteRow } from '../n8n/client.ts';
+import { fakeStorage } from '../testing/fake-storage.ts';
 import { voteCopy } from './vote-copy.ts';
 
 type Answer = Result<{ votes: VoteRow[] }, HostError>;
-
-/** Like the browser's localStorage, which keeps only text. */
-function fakeStorage() {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key),
-  };
-}
 
 const rows = (...guestIds: string[]): VoteRow[] =>
   guestIds.map((guestId) => ({ guestId, contestId: 'risada', nomineeId: 'ana', votedAt: '2026-12-20T12:00:00.000Z' }));
@@ -135,6 +126,10 @@ test('the copy is fresh until a background read has been missed', async () => {
   assert.equal(copy.isFresh(), false);
 });
 
-test('unreadable content counts as no copy', () => {
-  assert.equal(setup({ storage: { ...fakeStorage(), getItem: () => '{oops' } }).copy.latest(), undefined);
+test('a Reveal does not fail when the browser has no room for the copy', async () => {
+  const { requests, copy } = setup({ storage: fakeStorage({ full: true }) });
+  const reveal = copy.forReveal();
+  requests[0].answer(good('g1'));
+  assert.deepEqual(await reveal, good('g1'));
+  assert.deepEqual(copy.latest()?.votes, rows('g1'));
 });

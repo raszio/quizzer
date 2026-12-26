@@ -3,7 +3,7 @@
 // one step; src/voting/ decides which one is visible and fills it.
 import Layout from '../layouts/Layout.astro';
 
-const primaryButton = 'min-h-12 w-full cursor-pointer rounded-lg bg-primary px-6 py-3 text-lg font-bold text-on-primary hover:bg-primary-hover';
+const primaryButton = 'primary-button min-h-12 w-full text-lg';
 const secondaryButton = 'min-h-12 w-full cursor-pointer rounded-lg border border-ink-muted px-6 py-3 text-lg text-ink hover:border-primary hover:text-primary';
 const step = 'flex flex-1 flex-col justify-center text-center';
 const stepTitle = 'text-4xl outline-none sm:text-5xl';
@@ -71,15 +71,15 @@ const stepTitle = 'text-4xl outline-none sm:text-5xl';
     </section>
   </main>
 
-  <dialog data-ballot aria-labelledby="ballot-title" aria-describedby="ballot-text" class="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-primary bg-surface-alt p-6 text-center text-ink backdrop:bg-surface/85">
-    <p data-ballot-contest class="wrap-anywhere text-ink-muted"></p>
+  <dialog data-vote-dialog aria-labelledby="vote-title" aria-describedby="vote-text" class="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-primary bg-surface-alt p-6 text-center text-ink backdrop:bg-surface/85">
+    <p data-vote-contest class="wrap-anywhere text-ink-muted"></p>
     {/* The title takes the focus, so that Enter does not confirm by accident. */}
-    <h2 data-ballot-title id="ballot-title" tabindex="-1" autofocus class="mt-2 text-3xl wrap-anywhere text-primary outline-none"></h2>
-    <p data-ballot-text id="ballot-text" role="status" class="mt-4 text-lg"></p>
+    <h2 data-vote-title id="vote-title" tabindex="-1" autofocus class="mt-2 text-3xl wrap-anywhere text-primary outline-none"></h2>
+    <p data-vote-text id="vote-text" role="status" class="mt-4 text-lg"></p>
     <div class="mt-8 flex flex-col gap-4">
-      <button type="button" data-ballot-send data-action="send-vote" class:list={[primaryButton, 'aria-disabled:cursor-default aria-disabled:opacity-70']}></button>
-      <button type="button" data-ballot-reload data-action="retry" class={primaryButton}>Recarregar a votação</button>
-      <button type="button" data-ballot-cancel data-action="cancel-vote" class={secondaryButton}></button>
+      <button type="button" data-vote-send data-action="send-vote" class:list={[primaryButton, 'aria-disabled:cursor-default aria-disabled:opacity-70']}></button>
+      <button type="button" data-vote-reload data-action="retry" class={primaryButton}>Recarregar a votação</button>
+      <button type="button" data-vote-cancel data-action="cancel-vote" class={secondaryButton}></button>
     </div>
   </dialog>
 

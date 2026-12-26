@@ -1,22 +1,43 @@
 // Draws the voting page's views in the markup of pages/index.astro. Names and
 // texts come from N8N, so they are only ever set as text, never as HTML.
+import { eventIdIn } from '../address.ts';
 import { n8n, type Contest, type Nominee } from '../n8n';
-import { createSession, type Ballot, type PhoneMemory, type View } from './session.ts';
+import { jsonStore } from '../storage.ts';
+import { initialOf, setText } from '../text.ts';
+import { createSession, type PendingVote, type PhoneMemory, type View } from './session.ts';
 
 const PHONE_PROBLEMS = {
   incomplete: 'Número incompleto ou inválido. Digite o DDD e os 9 dígitos do celular, como (11) 90000-0000.',
   not_found: 'Número não encontrado, fale com o Davi',
 };
 
-const BALLOT_TEXTS: Record<Ballot['status'], { title: (nominee: string) => string; text: string }> = {
-  confirm: { title: (nominee) => `Votar em ${nominee}?`, text: 'O voto é definitivo: depois de confirmar, não dá para mudar.' },
-  sending: { title: (nominee) => `Votar em ${nominee}?`, text: 'Enviando seu voto…' },
+interface PendingVoteTexts {
+  title: (nominee: string) => string;
+  text: string;
+  /** The button that sends the Vote. Without a text it is hidden. */
+  send?: string;
+  /** The button that leaves. Without a text it is hidden. */
+  cancel?: string;
+}
+
+const PENDING_VOTE: Record<PendingVote['status'], PendingVoteTexts> = {
+  confirm: {
+    title: (nominee) => `Votar em ${nominee}?`,
+    text: 'O voto é definitivo: depois de confirmar, não dá para mudar.',
+    send: 'Confirmar voto', cancel: 'Voltar',
+  },
+  sending: { title: (nominee) => `Votar em ${nominee}?`, text: 'Enviando seu voto…', send: 'Enviando…' },
   unanswered: {
     title: () => 'Voto não confirmado',
+    send: 'Tentar de novo', cancel: 'Voltar',
     text: 'Ficamos sem resposta, então não sabemos se o seu voto chegou. Confira sua internet e tente de novo: ele não conta duas vezes.',
   },
-  late: { title: () => 'Votação encerrada', text: 'O prazo acabou antes do seu voto, então ele não foi registrado.' },
-  refused: { title: () => 'Voto não registrado', text: 'Esta votação mudou desde que você abriu a página. Recarregue e vote de novo. Se não der certo, fale com o Davi.' },
+  late: { title: () => 'Votação encerrada', text: 'O prazo acabou antes do seu voto, então ele não foi registrado.', cancel: 'Fechar' },
+  refused: {
+    title: () => 'Voto não registrado',
+    text: 'Esta votação mudou desde que você abriu a página. Recarregue e vote de novo. Se não der certo, fale com o Davi.',
+    cancel: 'Voltar',
+  },
 };
 
 type ContestsView = Extract<View, { name: 'contests' }>;
@@ -33,18 +54,8 @@ function clone(template: string): HTMLElement {
   return (content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
 }
 
-/** The browser can refuse storage; the Guest then types the number on each visit. */
-const memory: PhoneMemory = {
-  load() {
-    try { return localStorage.getItem('gg-awards:phone'); } catch { return null; }
-  },
-  save(phone) {
-    try { localStorage.setItem('gg-awards:phone', phone); } catch { /* not remembered */ }
-  },
-  clear() {
-    try { localStorage.removeItem('gg-awards:phone'); } catch { /* nothing to forget */ }
-  },
-};
+/** When the browser refuses storage, the Guest types the number on each visit. */
+const memory: PhoneMemory = jsonStore<string | null>(() => localStorage, 'gg-awards:phone', null);
 
 function drawNominee(contest: Contest, nominee: Nominee): HTMLElement {
   const item = clone('nominee');
@@ -56,7 +67,7 @@ function drawNominee(contest: Contest, nominee: Nominee): HTMLElement {
   vote.setAttribute('aria-label', `Votar em ${nominee.name}`);
   vote.addEventListener('click', () => session.choose(contest.id, nominee.id));
   // The initial sits behind the photo and stays when the photo does not load.
-  part(item, 'nominee-initial').textContent = [...nominee.name][0] ?? '';
+  part(item, 'nominee-initial').textContent = initialOf(nominee.name);
   const photo = part<HTMLImageElement>(item, 'nominee-photo');
   photo.addEventListener('error', () => photo.remove());
   photo.src = nominee.photoUrl;
@@ -67,7 +78,7 @@ function drawContest(contest: Contest): HTMLElement {
   const section = clone('contest');
   section.dataset.contestId = contest.id;
   const title = part(section, 'contest-title');
-  title.id = `categoria-${contest.id}`;
+  title.id = `contest-${contest.id}`;
   title.textContent = contest.title;
   section.setAttribute('aria-labelledby', title.id);
   part(section, 'nominees').replaceChildren(...contest.nominees.map((nominee) => drawNominee(contest, nominee)));
@@ -85,10 +96,7 @@ function progressText({ data, remaining, closed }: ContestsView): string {
 
 /** Brings the drawn Contests up to date in place, so photos, scroll and focus stay. */
 function updateContests(view: ContestsView) {
-  const progress = part(document, 'progress');
-  const text = progressText(view);
-  // Setting the same text again would make a screen reader repeat it.
-  if (progress.textContent !== text) progress.textContent = text;
+  setText(part(document, 'progress'), progressText(view));
 
   for (const section of contestSections()) {
     const id = section.dataset.contestId!;
@@ -102,38 +110,40 @@ function updateContests(view: ContestsView) {
       part(item, 'nominee-vote').hidden = !!vote || view.closed;
     }
   }
-  updateBallot(view.ballot);
+  updatePendingVote(view.pending);
 }
 
-const ballotDialog = part<HTMLDialogElement>(document, 'ballot');
-/** The Contest whose ballot is open. */
-let ballotContestId: string | undefined;
-let ballotOpenedAt = 0;
+const voteDialog = part<HTMLDialogElement>(document, 'vote-dialog');
+/** The Contest of the Vote in the dialog. */
+let voteContestId: string | undefined;
+let voteOpenedAt = 0;
 
-function updateBallot(ballot: Ballot | null) {
-  if (!ballot) return ballotDialog.close();
-  const { contest, nominee, status } = ballot;
-  const { title, text } = BALLOT_TEXTS[status];
-  const send = part(ballotDialog, 'ballot-send');
-  part(ballotDialog, 'ballot-contest').textContent = contest.title;
-  part(ballotDialog, 'ballot-title').textContent = title(nominee.name);
-  part(ballotDialog, 'ballot-text').textContent = text;
-  send.hidden = status === 'late' || status === 'refused';
-  send.textContent = { confirm: 'Confirmar voto', sending: 'Enviando…', unanswered: 'Tentar de novo', late: '', refused: '' }[status];
+/** Hides a button that has no text. */
+function setButton(button: HTMLElement, text: string | undefined) {
+  button.hidden = text === undefined;
+  button.textContent = text ?? '';
+}
+
+function updatePendingVote(pending: PendingVote | null) {
+  if (!pending) return voteDialog.close();
+  const { contest, nominee, status } = pending;
+  const texts = PENDING_VOTE[status];
+  const send = part(voteDialog, 'vote-send');
+  part(voteDialog, 'vote-contest').textContent = contest.title;
+  part(voteDialog, 'vote-title').textContent = texts.title(nominee.name);
+  setText(part(voteDialog, 'vote-text'), texts.text);
+  setButton(send, texts.send);
   // Not `disabled`, which would drop the keyboard focus.
   send.setAttribute('aria-disabled', String(status === 'sending'));
-  part(ballotDialog, 'ballot-reload').hidden = status !== 'refused';
-  const cancel = part(ballotDialog, 'ballot-cancel');
-  cancel.hidden = status === 'sending';
-  cancel.textContent = status === 'late' ? 'Fechar' : 'Voltar';
+  part(voteDialog, 'vote-reload').hidden = status !== 'refused';
+  setButton(part(voteDialog, 'vote-cancel'), texts.cancel);
 
-  if (!ballotDialog.open) {
-    ballotContestId = contest.id;
-    ballotOpenedAt = performance.now();
-    ballotDialog.showModal();
-  } else if (send.hidden) part(ballotDialog, 'ballot-title').focus();
+  if (!voteDialog.open) {
+    voteContestId = contest.id;
+    voteOpenedAt = performance.now();
+    voteDialog.showModal();
+  } else if (send.hidden) part(voteDialog, 'vote-title').focus();
 }
-
 
 /** Fills the view's section. */
 function draw(view: View, section: HTMLElement) {
@@ -162,7 +172,7 @@ let shown: View['name'] | undefined;
 function show(view: View) {
   if (view.name === 'contests' && shown === 'contests') return updateContests(view);
   shown = view.name;
-  ballotDialog.close();
+  voteDialog.close();
   for (const section of sections) section.hidden = section.dataset.view !== view.name;
   const section = sections.find((s) => !s.hidden)!;
   draw(view, section);
@@ -180,30 +190,29 @@ function show(view: View) {
   opened = true;
 }
 
-const eventId = new URLSearchParams(location.search).get('event')?.trim() || undefined;
-const session = createSession({ n8n, memory, eventId, show });
+const session = createSession({ n8n, memory, eventId: eventIdIn(location.href), show });
 
 part(document, 'phone-form').addEventListener('submit', (event) => {
   event.preventDefault();
   void session.submitPhone(part<HTMLInputElement>(document, 'phone-input').value);
 });
 
-/** A double tap on a Nominee must not also confirm the Vote in the ballot that opens under the finger. */
+/** A double tap on a Nominee must not also confirm the Vote in the dialog that opens under the finger. */
 const DOUBLE_TAP_MS = 500;
 
 function sendVote() {
-  if (performance.now() - ballotOpenedAt >= DOUBLE_TAP_MS) void session.sendVote();
+  if (performance.now() - voteOpenedAt >= DOUBLE_TAP_MS) void session.sendVote();
 }
 
-ballotDialog.addEventListener('close', () => {
-  // The Escape key or the phone's back button can close the ballot. While a Vote
-  // is being sent the session keeps the ballot, which then opens again.
+voteDialog.addEventListener('close', () => {
+  // The Escape key or the phone's back button can close the dialog. While a Vote
+  // is being sent the session keeps it pending, and the dialog opens again.
   session.cancelVote();
   // The browser puts the focus back on the Nominee's button, unless it is gone.
   // A button that has just been hidden can still count as focused.
   const focused = document.activeElement;
-  if (ballotDialog.open || (focused && focused !== document.body && focused.checkVisibility())) return;
-  const section = contestSections().find(({ dataset }) => dataset.contestId === ballotContestId);
+  if (voteDialog.open || (focused && focused !== document.body && focused.getClientRects().length)) return;
+  const section = contestSections().find(({ dataset }) => dataset.contestId === voteContestId);
   if (section) part(section, 'contest-title').focus();
 });
 
@@ -221,5 +230,9 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-action]')) {
 
 // Often, because a phone stops long timers while its screen is off.
 setInterval(session.checkClosing, 1000);
+// The closing time can have been extended since the Guest last looked.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void session.checkClosing({ again: true });
+});
 
 void session.start();

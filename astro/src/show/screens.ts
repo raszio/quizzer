@@ -2,6 +2,7 @@
 // Everything from N8N goes in as text, never as HTML.
 import { encode } from 'uqr';
 import type { Nominee, ShowData } from '../n8n/client.ts';
+import { initialOf } from '../text.ts';
 import type { Step } from './steps.ts';
 
 export interface ScreenContext {
@@ -25,7 +26,7 @@ function drawNominee(nominee: Nominee, photo: HTMLImageElement | undefined): HTM
   slot(card, 'text').hidden = !nominee.text;
   const initial = slot(card, 'initial');
   if (photo) initial.replaceWith(photo);
-  else initial.textContent = [...nominee.name.trim()][0]?.toUpperCase() ?? '';
+  else initial.textContent = initialOf(nominee.name);
   return card;
 }
 

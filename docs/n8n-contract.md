@@ -14,8 +14,8 @@ Statements about how N8N behaves carry a mark: **[docs]** is in the N8N document
 | :-- | :-- | :-- | :-- |
 | Identify | `POST {base}/awards-identify` | voting page | Who is this guest, what can they vote in, what have they voted for |
 | Vote | `POST {base}/awards-vote` | voting page | Store one vote |
-| Show | `POST {base}/awards-show` | presentation | Contests, nominees and number of guests |
-| Votes | `POST {base}/awards-votes` | presentation | Every vote, one row each, without names |
+| Show | `POST {base}/awards-show` | the Show | Contests, nominees and number of guests |
+| Votes | `POST {base}/awards-votes` | the Show | Every vote, one row each, without names |
 
 `{base}` is one setting of the site, `PUBLIC_N8N_BASE_URL`. It includes `/webhook`, for example `https://n8n.example.com/webhook`.
 
@@ -44,7 +44,7 @@ Data tables have no "unique" setting **[source]**, so check uniqueness yourself 
 | `title` | string | Name shown on the site |
 | `active` | boolean | `true` for exactly one event: the one used when no event ID is sent |
 | `closes_at` | string | When voting ends, with its time zone. See [Closing time](#closing-time-and-time-zone) |
-| `show_password` | string | Password of the presentation. Never return it in a response |
+| `show_password` | string | Password of the Show. Never return it in a response |
 
 ### `contests`
 
@@ -62,7 +62,7 @@ Data tables have no "unique" setting **[source]**, so check uniqueness yourself 
 | `nominee_id` | string | Unique across all contests. Someone nominated in two contests has two rows with two IDs |
 | `contest_id` | string | The contest it belongs to |
 | `name` | string | Name shown on the site |
-| `photo_url` | string | Public `https://` address of the photo |
+| `photo_url` | string | Public `https://` address of the photo. See [Photos](#photos) |
 | `text` | string | Optional short text. Leave it empty for none |
 | `position` | number | Order in the contest: 1, 2, 3… |
 
@@ -87,7 +87,7 @@ Starts empty. Only the Vote workflow writes to it.
 | `guest_id` | string | Who voted |
 | `voted_at` | string | Moment of the vote in UTC, for example `2026-12-20T23:15:00.000Z` |
 
-If you create a table with **Import CSV** **[docs]**, N8N guesses each column's type from its first value **[source]**, so a column of phone numbers becomes a number. Choose string where the import screen lets you **[unverified]**. The code below accepts numbers too.
+If you create a table with **Import CSV** **[docs]**, N8N guesses each column's type from its first value **[source]**, so a column of phone numbers, or of IDs such as `1`, `2`, `3`, becomes a number. Choose string where the import screen lets you **[unverified]**. The code below also works with numbers: it turns every ID into text before it compares or returns it. Only `closes_at` must be a string or a date.
 
 ## Rules
 
@@ -111,7 +111,19 @@ Write `closes_at` as date, time and offset: `2026-12-31T23:30:00-03:00`. `-03:00
 
 Do not leave the offset out: the time would then be read in whatever time zone the server uses. N8N's own default is New York **[docs]**.
 
-N8N returns `closes_at` as it is, and compares it with its own clock, never with a time sent by the site. A vote is accepted before the closing time and refused from that exact moment on.
+N8N returns `closes_at` as it is, and compares it with its own clock, never with a time sent by the site. A vote is accepted before the closing time and refused from that exact moment on. A closing time that cannot be read counts as passed, so check that voting is open after you load an event.
+
+N8N alone decides when voting ends, because the clock of a phone can be wrong. That is why Identify and Show also return `now`, the time in N8N:
+
+- The site works out how far the device's clock is from `now`, and counts down to `closesAt` with that.
+- When the closing time passes, the site calls Identify or Show again before it closes voting. So you can extend `closes_at` while people are voting. If N8N does not answer, voting stays open on the page, and N8N refuses late votes.
+- If voting has already closed on a page, a later `closes_at` shows up when the guest returns to the page or reloads it, and in the Show within about a minute.
+
+### Photos
+
+Use square JPEG or WebP photos of about 1000 × 1000 pixels and **at most 300 KB** each. Photos straight from a phone have 3 to 8 MB: make them smaller first.
+
+The Show loads every photo before its opening screen, three at a time, and gives each one 20 seconds. Guests load the same photos on mobile data. The site crops photos that are not square, around the centre.
 
 ### Second votes and double taps
 
@@ -180,11 +192,11 @@ Then:
 - **Publish** the workflow. Until then only the test URL works, for 120 seconds at a time **[docs]**.
 - In the workflow's settings, set **Save successful production executions** to not save. Saved executions hold the phone numbers and the password. Failed ones are worth keeping while you test.
 
-The code reads whole tables. That is fine for one party: dozens of guests, hundreds of votes. N8N reads tables in blocks of 1,000 rows **[source]** and warns that rows can be missed or repeated between blocks while the table changes **[docs]**, so delete old votes before `votes` gets that long.
+The code reads whole tables. That is fine for one event: dozens of guests, hundreds of votes. N8N reads tables in blocks of 1,000 rows **[source]** and warns that rows can be missed or repeated between blocks while the table changes **[docs]**, so delete old votes before `votes` gets that long.
 
 ## Endpoints
 
-The examples use the rows in [Example data](#example-data). Load those rows and each example gives exactly the answer shown.
+The examples use the rows in [Example data](#example-data). Load those rows and each example gives exactly the answer shown, except for `now`, which is the moment of the request.
 
 These errors can come from more than one endpoint:
 
@@ -204,6 +216,7 @@ These errors can come from more than one endpoint:
 
 | Response field | Type | Content |
 | :-- | :-- | :-- |
+| `now` | string | The time in N8N when it answers, in UTC. See [Closing time](#closing-time-and-time-zone) |
 | `guest` | object | `id` and `firstName`. Never the phone number |
 | `event` | object | `id`, `title` and `closesAt` |
 | `contests` | list | By `position`. Each has `id`, `title` and `nominees` |
@@ -230,6 +243,7 @@ Response, status `200`:
 
 ```json
 {
+  "now": "2026-12-26T15:00:00.000Z",
   "guest": { "id": "g4t8w1c", "firstName": "Bruno" },
   "event": {
     "id": "exemplo",
@@ -345,28 +359,29 @@ const event = rows('Events').find((row) =>
 if (!event) return reply(404, { error: 'event_not_found' });
 
 const guest = rows('Guests').find((row) =>
-  row.event_id === event.event_id && phoneOf(row.phone) === phone);
+  text(row.event_id) === text(event.event_id) && phoneOf(row.phone) === phone);
 if (!guest) return reply(404, { error: 'guest_not_found' });
 
-const contests = rows('Contests').filter((row) => row.event_id === event.event_id).sort(byPosition);
-const votes = rows('Votes').filter((row) => row.guest_id === guest.guest_id);
+const contests = rows('Contests').filter((row) => text(row.event_id) === text(event.event_id)).sort(byPosition);
+const votes = rows('Votes').filter((row) => text(row.guest_id) === text(guest.guest_id));
 
 return reply(200, {
-  guest: { id: guest.guest_id, firstName: guest.first_name },
-  event: { id: event.event_id, title: event.title, closesAt: event.closes_at },
+  now: new Date().toISOString(),
+  guest: { id: text(guest.guest_id), firstName: text(guest.first_name) },
+  event: { id: text(event.event_id), title: text(event.title), closesAt: event.closes_at },
   contests: contests.map((contest) => ({
-    id: contest.contest_id,
-    title: contest.title,
-    nominees: rows('Nominees').filter((row) => row.contest_id === contest.contest_id)
+    id: text(contest.contest_id),
+    title: text(contest.title),
+    nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
       .sort(byPosition)
       .map((row) => ({
-        id: row.nominee_id, name: row.name, photoUrl: row.photo_url, text: text(row.text) || null,
+        id: text(row.nominee_id), name: text(row.name), photoUrl: text(row.photo_url), text: text(row.text) || null,
       })),
   })),
   // The first vote per contest is the one that counts.
-  votes: contests.map((contest) => votes.find((vote) => vote.contest_id === contest.contest_id))
+  votes: contests.map((contest) => votes.find((vote) => text(vote.contest_id) === text(contest.contest_id)))
     .filter((vote) => vote)
-    .map((vote) => ({ contestId: vote.contest_id, nomineeId: vote.nominee_id })),
+    .map((vote) => ({ contestId: text(vote.contest_id), nomineeId: text(vote.nominee_id) })),
 });
 ```
 
@@ -599,38 +614,38 @@ const event = rows('Events').find((row) => text(row.event_id) === eventId);
 if (!event) return reply(404, { error: 'event_not_found' });
 
 const guest = rows('Guests').find((row) =>
-  row.event_id === event.event_id && phoneOf(row.phone) === phone);
+  text(row.event_id) === text(event.event_id) && phoneOf(row.phone) === phone);
 if (!guest) return reply(404, { error: 'guest_not_found' });
 
 const contest = rows('Contests').find((row) =>
-  row.event_id === event.event_id && text(row.contest_id) === contestId);
+  text(row.event_id) === text(event.event_id) && text(row.contest_id) === contestId);
 if (!contest) return reply(404, { error: 'contest_not_found' });
 
 const nominee = rows('Nominees').find((row) =>
-  row.contest_id === contest.contest_id && text(row.nominee_id) === nomineeId);
+  text(row.contest_id) === text(contest.contest_id) && text(row.nominee_id) === nomineeId);
 if (!nominee) return reply(404, { error: 'nominee_not_found' });
 
 const earlier = rows('Votes').find((row) =>
-  row.guest_id === guest.guest_id && row.contest_id === contest.contest_id);
+  text(row.guest_id) === text(guest.guest_id) && text(row.contest_id) === text(contest.contest_id));
 if (earlier) {
   return reply(409, {
     error: 'already_voted',
-    vote: { contestId: earlier.contest_id, nomineeId: earlier.nominee_id },
+    vote: { contestId: text(earlier.contest_id), nomineeId: text(earlier.nominee_id) },
   });
 }
 
-const closesAt = new Date(event.closes_at).getTime();
-if (Number.isNaN(closesAt)) throw new Error('closes_at is not a valid date in event ' + eventId);
-if (Date.now() >= closesAt) return reply(403, { error: 'voting_closed', closesAt: event.closes_at });
+// Written this way round, a closes_at that is not a valid date counts as closed.
+const isOpen = Date.now() < new Date(event.closes_at).getTime();
+if (!isOpen) return reply(403, { error: 'voting_closed', closesAt: event.closes_at });
 
 return [{
   json: {
     insert: true,
     row: {
-      event_id: event.event_id,
-      contest_id: contest.contest_id,
-      nominee_id: nominee.nominee_id,
-      guest_id: guest.guest_id,
+      event_id: text(event.event_id),
+      contest_id: text(contest.contest_id),
+      nominee_id: text(nominee.nominee_id),
+      guest_id: text(guest.guest_id),
       voted_at: new Date().toISOString(),
     },
   },
@@ -641,14 +656,15 @@ return [{
 
 ```js
 // awards-vote: Confirm
+const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
 const stored = $('Insert vote').first().json;
 const first = $('Votes after').all().map((item) => item.json)
-  .filter((row) => row.guest_id === stored.guest_id && row.contest_id === stored.contest_id)
+  .filter((row) => text(row.guest_id) === text(stored.guest_id) && text(row.contest_id) === text(stored.contest_id))
   .sort((a, b) => a.id - b.id)[0];
 if (!first) throw new Error('The stored vote was not found');
 
-const vote = { contestId: first.contest_id, nomineeId: first.nominee_id };
-return first.id === stored.id
+const vote = { contestId: text(first.contest_id), nomineeId: text(first.nominee_id) };
+return text(first.id) === text(stored.id)
   ? [{ json: { status: 200, response: { vote } } }]
   : [{ json: { status: 409, response: { error: 'already_voted', vote } } }];
 ```
@@ -664,6 +680,7 @@ return first.id === stored.id
 
 | Response field | Type | Content |
 | :-- | :-- | :-- |
+| `now` | string | Same as in Identify |
 | `event` | object | Same as in Identify. Never the password |
 | `contests` | list | Same as in Identify |
 | `guestCount` | number | How many guests this event has |
@@ -688,6 +705,7 @@ Response, status `200`:
 
 ```json
 {
+  "now": "2026-12-26T15:00:00.000Z",
   "event": {
     "id": "exemplo-fechado",
     "title": "Evento Encerrado",
@@ -774,18 +792,19 @@ if (!event) return reply(404, { error: 'event_not_found' });
 if (text(event.show_password) !== password) return reply(401, { error: 'wrong_password' });
 
 return reply(200, {
-  event: { id: event.event_id, title: event.title, closesAt: event.closes_at },
-  contests: rows('Contests').filter((row) => row.event_id === event.event_id).sort(byPosition)
+  now: new Date().toISOString(),
+  event: { id: text(event.event_id), title: text(event.title), closesAt: event.closes_at },
+  contests: rows('Contests').filter((row) => text(row.event_id) === text(event.event_id)).sort(byPosition)
     .map((contest) => ({
-      id: contest.contest_id,
-      title: contest.title,
-      nominees: rows('Nominees').filter((row) => row.contest_id === contest.contest_id)
+      id: text(contest.contest_id),
+      title: text(contest.title),
+      nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
         .sort(byPosition)
         .map((row) => ({
-          id: row.nominee_id, name: row.name, photoUrl: row.photo_url, text: text(row.text) || null,
+          id: text(row.nominee_id), name: text(row.name), photoUrl: text(row.photo_url), text: text(row.text) || null,
         })),
     })),
-  guestCount: rows('Guests').filter((row) => row.event_id === event.event_id).length,
+  guestCount: rows('Guests').filter((row) => text(row.event_id) === text(event.event_id)).length,
 });
 ```
 
@@ -897,10 +916,10 @@ if (!event) return reply(404, { error: 'event_not_found' });
 if (text(event.show_password) !== password) return reply(401, { error: 'wrong_password' });
 
 return reply(200, {
-  votes: rows('Votes').filter((row) => row.event_id === event.event_id).map((row) => ({
-    guestId: row.guest_id,
-    contestId: row.contest_id,
-    nomineeId: row.nominee_id,
+  votes: rows('Votes').filter((row) => text(row.event_id) === text(event.event_id)).map((row) => ({
+    guestId: text(row.guest_id),
+    contestId: text(row.contest_id),
+    nomineeId: text(row.nominee_id),
     votedAt: row.voted_at,
   })),
 });
@@ -985,7 +1004,7 @@ Its data is the [Example data](#example-data) above, plus an active event, `gala
 | A tie (9, 9, 6 and 4 votes) | contest `gala-risada` |
 | Fewer than three nominees with votes | contest `gala-atraso` |
 | No votes | contest `gala-karaoke` |
-| Eight nominees, a repeated vote, and a photo that does not load | contest `gala-churrasco` |
+| Eight nominees, a repeated vote, and a photo that does not load (the Show asks what to do about it) | contest `gala-churrasco` |
 | A closed event | `?event=exemplo-fechado` |
 
 To simulate trouble from the start, in every endpoint:

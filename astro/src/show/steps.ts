@@ -26,10 +26,10 @@ function contestSteps(contest: Contest, places: Place[] | undefined): Step[] {
   ];
 }
 
-export function buildSteps(contests: Contest[], results: Results = {}): Step[] {
+export function buildSteps(contests: Contest[], results: Results): Step[] {
   return [
     { id: 'opening', kind: 'opening' },
-    ...contests.flatMap((contest) => contestSteps(contest, results[contest.id])),
+    ...contests.flatMap((contest) => contestSteps(contest, results[contest.id]?.places)),
     { id: 'closing', kind: 'closing' },
   ];
 }

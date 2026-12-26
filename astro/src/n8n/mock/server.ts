@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
+import { isVotingOpen } from '../closing.ts';
 import { normalizePhone } from '../phone.ts';
 import { mockTables, type Tables } from './data.ts';
 
@@ -44,8 +45,9 @@ const findEvent = ({ events }: Tables, id: string) => events.find((e) => (id ? e
 const findGuest = ({ guests }: Tables, eventId: string, phone: string) =>
   guests.find((g) => g.event_id === eventId && normalizePhone(g.phone) === phone);
 
-function eventWithContests({ tables, origin }: Context, event: Tables['events'][number]) {
+function eventWithContests({ tables, now, origin }: Context, event: Tables['events'][number]) {
   return {
+    now: new Date(now).toISOString(),
     event: { id: event.event_id, title: event.title, closesAt: event.closes_at },
     contests: tables.contests.filter((c) => c.event_id === event.event_id).sort(byPosition).map((c) => ({
       id: c.contest_id,
@@ -88,7 +90,7 @@ const handlers: Record<Endpoint, (body: Request, context: Context) => Answer> = 
 
     const earlier = tables.votes.find((v) => v.guest_id === guest.guest_id && v.contest_id === contestId);
     if (earlier) return refuse(409, 'already_voted', { vote: { contestId, nomineeId: earlier.nominee_id } });
-    if (now >= Date.parse(event.closes_at)) return refuse(403, 'voting_closed', { closesAt: event.closes_at });
+    if (!isVotingOpen(event.closes_at, now)) return refuse(403, 'voting_closed', { closesAt: event.closes_at });
 
     tables.votes.push({
       id: tables.votes.length + 1, event_id: eventId, contest_id: contestId, nominee_id: nomineeId,

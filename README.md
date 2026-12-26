@@ -3,13 +3,13 @@
 The site of GG Awards 2026, a live awards night for about 30 friends on New Year's Eve. It has two pages, both in Brazilian Portuguese:
 
 - `/`: guests vote on their phones.
-- `/show`: the host runs the presentation on a projector and reveals the results.
+- `/show`: the host runs the show on a projector and reveals the results.
 
 It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Netlify at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
 On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
-> **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses.
+> **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses. One exception: the owner's first name in the site's text "fale com o Davi", which tells guests whom to ask.
 
 ## Commands
 
@@ -32,22 +32,26 @@ CI runs lint, typecheck, tests and the build on every push to `main` and every p
 
 [docs/n8n-contract.md](docs/n8n-contract.md) describes the four webhooks the site calls and how to build them in N8N. `npm run mock` follows the same contract with invented data, and can also [fail or answer slowly](docs/n8n-contract.md#the-local-mock).
 
-The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a variable in Netlify (see [Deployment](#deployment)), never from this repository. Without it the site still builds, but cannot reach N8N.
+The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a variable in Netlify (see [Deployment](#deployment)), never from this repository. Without it the site still builds on your computer and in CI, but cannot reach N8N. On Netlify the build fails.
 
 ## Running the Show
 
-Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes.
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes and the closing time. If photos fail to load, the Show says how many and offers to try again. A nominee without a photo appears with the initial of the name. Keep the photos small ([Photos](docs/n8n-contract.md#photos)), or loading takes long.
 
 - Right arrow, space, Page Down or a click: next step.
 - Left arrow or Page Up: previous step.
 
-A reload returns to the same step, and the password is kept until the browser tab is closed.
+A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
 
 Moving on from a contest's nominees counts its votes and starts the reveal. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
 
 The Show reads the votes every minute and keeps the last good copy in the browser. The nominees screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the nominees stay on the screen; move on again to retry.
 
-A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of voters, or the result on the screen, comes from the votes as they were at that time.
+A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of guests who have voted, or the result on the screen, comes from the votes as they were at that time.
+
+The QR code disappears when voting ends. N8N decides when that is, not the clock of the computer ([Closing time](docs/n8n-contract.md#closing-time-and-time-zone)).
+
+If the browser blocks or runs out of storage, the Show still works, but a reload loses the password, the step and the results. Do not use a private window.
 
 **After a rehearsal, clear the results**, or the show will repeat them. This also removes the copy of the votes. When the browser has stored results, the opening screen says so at the bottom, with a button to clear them. To return to the opening screen, open `/show` in a new tab.
 
@@ -59,10 +63,12 @@ A small "Votos das 22:14" in the bottom right corner means that N8N did not answ
 │   ├── public/         # favicon
 │   └── src/
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
-│       ├── n8n/        # typed client for N8N, phone numbers, and the mock
-│       ├── show/       # the Show: steps, screens, photos, counting votes, and what a reload keeps
-│       ├── pages/      # index.astro (voting), show.astro (presentation), 404.astro
+│       ├── n8n/        # typed client for N8N, phone numbers, the closing time, and the mock
+│       ├── show/       # the Show: moving through the steps (run.ts), screens, photos, and counting votes
+│       ├── pages/      # index.astro (voting), show.astro (the Show), 404.astro
 │       ├── styles/     # global.css: the black and gold role tokens
+│       ├── testing/    # helpers for the tests
+│       ├── storage.ts  # what the browser keeps, with a copy in memory when it cannot
 │       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)
 ├── netlify.toml        # how Netlify builds and serves the site
 ├── docs/
@@ -81,7 +87,7 @@ A small "Votos das 22:14" in the bottom right corner means that N8N did not answ
 
 You need access to the `raszio` team on Netlify, admin access to this repository on GitHub, and the Cloudflare account that holds the `davi.dev.br` zone. `netlify.toml` must already be on `main`.
 
-1. **Check the N8N address.** In the project `davi-gg-awards`, open the environment variables. `PUBLIC_N8N_BASE_URL` must hold the real address up to and including `/webhook`, such as `https://n8n.example.com/webhook`. Leave **Contains secret values** off: the address is written into the pages, so Netlify's secret scanning would fail the build.
+1. **Check the N8N address.** In the project `davi-gg-awards`, open the environment variables. `PUBLIC_N8N_BASE_URL` must hold the real address up to and including `/webhook`, such as `https://n8n.example.com/webhook`, in every deploy context: without it a build fails. Leave **Contains secret values** off: the address is written into the pages, so Netlify's secret scanning would fail the build.
 2. **Link the repository.** Under **Project configuration** > **Developer settings** > **Continuous deployment**, link the GitHub repository `raszio/quizzer`, with `main` as the production branch. If GitHub asks, give Netlify access to this repository only. Leave the base and package directories empty; the other build settings come from `netlify.toml`.
 3. **Check the first deploy.** If linking did not start one, trigger it from the project's **Deploys** page. Then open `https://davi-gg-awards.netlify.app/` and `/show`. The pages load there, but N8N refuses their requests, because it only allows the final domain ([CORS](docs/n8n-contract.md#cors)).
 4. **Add the domain.** In the project's domain settings, add the custom domain `awards.davi.dev.br`. Keep the DNS at Cloudflare: do not move the zone to Netlify DNS.
@@ -101,7 +107,7 @@ Edit `PUBLIC_N8N_BASE_URL` in Netlify, then trigger a new deploy. The address is
 
 ### Check the hosting locally
 
-In a normal clone, not a git worktree, `npx netlify-cli serve --offline` builds the site and serves it as Netlify does, without a login. `/` and `/show` must load, and an unknown address must answer 404 with the site's own page.
+In a normal clone, not a git worktree, `PUBLIC_N8N_BASE_URL=http://localhost:5678/webhook npx netlify-cli serve --offline` builds the site and serves it as Netlify does, without a login. `/` and `/show` must load, and an unknown address must answer 404 with the site's own page.
 
 ## Style
 

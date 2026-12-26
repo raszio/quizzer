@@ -125,6 +125,38 @@ test('an answer outside the contract never counts as success', async () => {
   }
 });
 
+test('Identify and Show say what time it is in N8N, and without a readable time they do not count', async () => {
+  mock.control({ now: '2036-12-31T23:00:00-03:00' });
+  const [identified, show] = await Promise.all([n8n.identify({ phone: ANA }), n8n.show({ password: PASSWORD })]);
+  assert.ok(identified.ok && show.ok);
+  assert.equal(identified.data.now, '2037-01-01T02:00:00.000Z');
+  assert.equal(show.data.now, '2037-01-01T02:00:00.000Z');
+
+  for (const now of [undefined, 'agora']) {
+    await withServer(200, JSON.stringify({ ...show.data, ...identified.data, now }), async (baseUrl) => {
+      assert.deepEqual(await createN8nClient(baseUrl).identify({ phone: ANA }), unavailable);
+      assert.deepEqual(await createN8nClient(baseUrl).show({ password: PASSWORD }), unavailable);
+    });
+  }
+});
+
+test('the time limit also covers an answer that starts and then stops', async () => {
+  const server = createServer((_, res) => void res.writeHead(200).write('{"votes": ['));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const client = createN8nClient(`http://127.0.0.1:${(server.address() as AddressInfo).port}/webhook`);
+    assert.deepEqual(await client.votes({ password: PASSWORD, eventId: 'gala' }, { timeoutMs: 100 }), unavailable);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test('it works in Safari before version 16, which has no AbortSignal.timeout', async (t) => {
+  t.mock.method(AbortSignal, 'timeout', () => { throw new TypeError('AbortSignal.timeout is not a function'); });
+  assert.equal((await n8n.identify({ phone: ANA })).ok, true);
+});
+
 test('phone and password travel in the body, not in the address, with or without a slash after the base URL', async () => {
   const requests = await withServer(200, '{}', async (baseUrl) => {
     await createN8nClient(baseUrl).identify({ phone: ANA });

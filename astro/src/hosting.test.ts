@@ -2,7 +2,11 @@
 // answers follows from the file names, which site.test.ts checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'smol-toml';
 import astroConfig from '../astro.config.mjs';
 
@@ -37,4 +41,33 @@ test('the file sets no N8N address', () => {
   // A value here would also win over the one set in Netlify.
   assert.doesNotMatch(source, /PUBLIC_N8N_BASE_URL\s*=/);
   assert.doesNotMatch(source, /\/webhook/);
+});
+
+/** Builds the site into a temporary folder, with these variables added. */
+async function buildWith(variables: Record<string, string>) {
+  const { PUBLIC_N8N_BASE_URL: _, NETLIFY: __, ...env } = process.env;
+  const outDir = await mkdtemp(join(tmpdir(), 'gg-awards-'));
+  try {
+    const { status, stdout, stderr } = spawnSync('npx', ['astro', 'build', '--outDir', outDir], {
+      cwd: fileURLToPath(new URL('astro/', root)), env: { ...env, ...variables }, encoding: 'utf8',
+    });
+    return { status, output: stdout + stderr };
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
+test('a build on Netlify without the N8N address fails and says what to do', async () => {
+  for (const variables of [{ NETLIFY: 'true' }, { NETLIFY: 'true', PUBLIC_N8N_BASE_URL: ' ' }]) {
+    const { status, output } = await buildWith(variables);
+    assert.notEqual(status, 0);
+    assert.match(output, /PUBLIC_N8N_BASE_URL is not set in Netlify/);
+  }
+});
+
+test('a build on Netlify with the N8N address, and one elsewhere without it, succeed', async () => {
+  for (const variables of [{ NETLIFY: 'true', PUBLIC_N8N_BASE_URL: 'https://n8n.example.com/webhook' }, {}]) {
+    const { status, output } = await buildWith(variables);
+    assert.equal(status, 0, output);
+  }
 });
