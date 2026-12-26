@@ -21,8 +21,8 @@ before(async () => {
 
 after(() => rm(outDir, { recursive: true, force: true }));
 
-test('the site is the voting page and the Show, and nothing else', () => {
-  assert.deepEqual([...pages.keys()].sort(), ['index.html', 'show.html']);
+test('the site is the voting page, the Show and the page for unknown addresses, and nothing else', () => {
+  assert.deepEqual([...pages.keys()].sort(), ['404.html', 'index.html', 'show.html']);
 });
 
 test('every page is in Brazilian Portuguese', () => {
