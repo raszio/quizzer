@@ -14,12 +14,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "cf": "^1.4.0",
     "eslint": "^10.13.0",
     "eslint-plugin-astro": "^3.2.1",
     "globals": "^17.13.0",
-    "miniflare": "^5.20261217.1",
     "typescript-eslint": "^8.71.2"
-  },
-  "type": "module"
+  }
 }

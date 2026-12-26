@@ -1,10 +1,10 @@
 # The browser calls N8N directly, with no server layer
 
-N8N holds the Events, Contests, Nominees, Guests and Votes. The site is static, and its pages call N8N webhooks straight from the browser: there is no Worker, function or API of our own in between. The site serves about 30 friends for one night, so a second place to build, deploy and debug costs more than the control it would add.
+N8N holds the Events, Contests, Nominees, Guests and Votes. The site is static, and its pages call N8N webhooks straight from the browser: there is no function or API of our own in between. The site serves about 30 friends for one night, so a second place to build, deploy and debug costs more than the control it would add.
 
 ## Considered options
 
-- **A Cloudflare Worker between the site and N8N**: rejected. It could hide the N8N address, hold a secret and add rate limits, but it is one more part that can fail during the Show, and N8N must check every request anyway.
+- **A serverless function between the site and N8N**: rejected. It could hide the N8N address, hold a secret and add rate limits, but it is one more part that can fail during the Show, and N8N must check every request anyway.
 - **Building the data into the static site**: rejected. This repository is public, Votes change until the Show, and the results must not be readable before the Reveal.
 
 ## Consequences

@@ -1,72 +1,40 @@
-// Serves the built site with Cloudflare's local runtime and the settings that
-// are deployed (cloudflare.config.ts), and checks what each address answers.
-import { after, before, test } from 'node:test';
+// Checks netlify.toml against the project it publishes. What each address
+// answers follows from the file names, which site.test.ts checks.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build } from 'astro';
-import { Miniflare } from 'miniflare';
-import { worker } from '../../cloudflare.config.ts';
+import { readFile } from 'node:fs/promises';
+import { parse } from 'smol-toml';
+import astroConfig from '../astro.config.mjs';
 
-let outDir: string;
-let cloudflare: Miniflare;
+const root = new URL('../../', import.meta.url);
+const source = await readFile(new URL('netlify.toml', root), 'utf8');
+const config = parse(source) as {
+  build: { command: string; publish: string; environment: Record<string, string> };
+  redirects?: unknown;
+};
 
-const get = (path: string) =>
-  cloudflare.dispatchFetch(`https://awards.davi.dev.br${path}`, { redirect: 'manual' });
-
-before(async () => {
-  outDir = await mkdtemp(join(tmpdir(), 'gg-awards-hosting-'));
-  await build({ root: fileURLToPath(new URL('..', import.meta.url)), outDir, logLevel: 'error' });
-  const { name, compatibilityDate, assets } = worker;
-  cloudflare = new Miniflare({
-    cf: false, // no download of sample request data
-    workers: [{
-      config: {
-        name,
-        compatibilityDate,
-        assets: { ...assets, directory: outDir },
-        // Miniflare requires code, but with static files only it never runs.
-        manifest: { mainModule: 'none.js', modules: { 'none.js': { type: 'esm', contents: '' } } },
-      },
-    }],
-  });
-  await cloudflare.ready;
+test('Netlify publishes the folder that Astro builds', () => {
+  const outDir = new URL(astroConfig.outDir ?? 'dist', new URL('astro/', root));
+  assert.equal(new URL(config.build.publish, root).href, outDir.href);
 });
 
-after(async () => {
-  await cloudflare?.dispose();
-  await rm(outDir, { recursive: true, force: true });
+test('Netlify runs the build script', async () => {
+  const { scripts } = JSON.parse(await readFile(new URL('package.json', root), 'utf8'));
+  assert.equal(config.build.command, 'npm run build');
+  assert.ok(scripts.build);
 });
 
-test('/ is the voting page', async () => {
-  const response = await get('/');
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /<title>Votação \|/);
+test('Netlify builds with the Node.js version that CI uses', async () => {
+  const ci = await readFile(new URL('.github/workflows/ci.yml', root), 'utf8');
+  assert.equal(config.build.environment.NODE_VERSION, /node-version: (\S+)/.exec(ci)?.[1]);
 });
 
-test('/show is the Show, without a redirect', async () => {
-  const response = await get('/show');
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /<title>Apresentação \|/);
+test('no redirect rule hides the page for unknown addresses', () => {
+  assert.equal(config.redirects, undefined);
 });
 
-test('an event ID in the address reaches the page', async () => {
-  assert.equal((await get('/?event=example')).status, 200);
-  assert.equal((await get('/show?event=example')).status, 200);
-});
-
-test('/show/ leads to /show', async () => {
-  const response = await get('/show/');
-  assert.equal(response.status, 307);
-  assert.equal(response.headers.get('location'), '/show');
-});
-
-test('an unknown address answers 404 with a page that leads to the voting', async () => {
-  const response = await get('/nao-existe');
-  assert.equal(response.status, 404);
-  const html = await response.text();
-  assert.match(html, /<title>Página não encontrada \|/);
-  assert.match(html, /<a [^>]*href="\/"/);
+test('the file sets no N8N address', () => {
+  // A value here would also win over the one set in Netlify.
+  assert.doesNotMatch(source, /PUBLIC_N8N_BASE_URL\s*=/);
+  assert.doesNotMatch(source, /\/webhook/);
 });

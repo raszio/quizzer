@@ -1,0 +1,16 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# How Netlify builds and serves the site. It wins over the same settings in the
+# Netlify UI. The README explains the deployment.
+#
+# This repository is public: PUBLIC_N8N_BASE_URL is set in Netlify, not here.
+#
+# There are no redirect rules: Netlify serves show.html at /show, and answers an
+# unknown address with 404.html and status 404. A catch-all rule would break that.
+
+[build]
+  command = "npm run build"
+  publish = "astro/dist"
+
+[build.environment]
+  NODE_VERSION = "22"

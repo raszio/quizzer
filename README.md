@@ -5,7 +5,7 @@ The site of GG Awards 2026, a live awards night for about 30 friends on New Year
 - `/`: guests vote on their phones.
 - `/show`: the host runs the presentation on a projector and reveals the results.
 
-It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Cloudflare at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
+It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Netlify at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
 On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
@@ -24,7 +24,7 @@ You need Node.js 22.19 or newer. Run these from the repo root:
 | `npm run preview`        | Preview the build locally                                |
 | `npm run lint`           | Lint the code with ESLint                                |
 | `npm run check -w astro` | Typecheck                                                |
-| `npm test -w astro`      | Run the tests (`src/**/*.test.ts`); some build the site, one serves it with Cloudflare's local runtime |
+| `npm test -w astro`      | Run the tests (`src/**/*.test.ts`); one builds the site |
 
 CI runs lint, typecheck, tests and the build on every push to `main` and every pull request.
 
@@ -32,7 +32,7 @@ CI runs lint, typecheck, tests and the build on every push to `main` and every p
 
 [docs/n8n-contract.md](docs/n8n-contract.md) describes the four webhooks the site calls and how to build them in N8N. `npm run mock` follows the same contract with invented data, and can also [fail or answer slowly](docs/n8n-contract.md#the-local-mock).
 
-The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a build variable (see below), never from this repository. Without it the site still builds, but cannot reach N8N.
+The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a variable in Netlify (see [Deployment](#deployment)), never from this repository. Without it the site still builds, but cannot reach N8N.
 
 ## Running the Show
 
@@ -60,7 +60,7 @@ Moving on from a contest's nominees counts its votes and starts the reveal. If t
 │       ├── pages/      # index.astro (voting), show.astro (presentation), 404.astro
 │       ├── styles/     # global.css: the black and gold role tokens
 │       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)
-├── cloudflare.config.ts  # how Cloudflare serves the site
+├── netlify.toml        # how Netlify builds and serves the site
 ├── docs/
 │   ├── adr/            # architecture decisions
 │   └── n8n-contract.md # the N8N tables and webhooks
@@ -69,41 +69,35 @@ Moving on from a contest's nominees counts its votes and starts the reveal. If t
 
 ## Deployment
 
-The site is a [Cloudflare Worker with static files only](https://developers.cloudflare.com/workers/static-assets/), with no Worker code. Once the repository is connected, Cloudflare builds and publishes every push to `main`. Cloudflare does not wait for the CI workflow, so a push that fails CI is still published if it builds.
+[Netlify](https://www.netlify.com) hosts the site ([ADR 0014](docs/adr/0014-netlify-hosts-the-site.md)), in the project `davi-gg-awards` of the team `raszio`. Once the repository is linked, Netlify builds and publishes every push to `main`. It does not wait for the CI workflow, so a push that fails CI is still published if it builds. A build that fails publishes nothing, and the previous version stays online.
 
-[`cloudflare.config.ts`](cloudflare.config.ts) sets the Worker's name, the domain and the 404 page. The N8N address is not in the repository: it is a build variable in Cloudflare.
+[`netlify.toml`](netlify.toml) sets the build command, the published folder and the Node.js version, and wins over the same settings in the Netlify UI. The N8N address is not in the repository: it is the variable `PUBLIC_N8N_BASE_URL` in Netlify.
 
-### Connect Cloudflare (once, by the owner)
+### Connect Netlify (once, by the owner)
 
-You need the Cloudflare account that holds the `davi.dev.br` zone, and admin access to this repository on GitHub. `cloudflare.config.ts` must already be on `main`.
+You need access to the `raszio` team on Netlify, admin access to this repository on GitHub, and the Cloudflare account that holds the `davi.dev.br` zone. `netlify.toml` must already be on `main`.
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **Workers & Pages** and select **Create application**, then **GitHub**.
-2. Authorise the **Cloudflare Workers and Pages** app on GitHub. Under **Repository access**, choose **Only select repositories** and pick `raszio/quizzer`.
-3. Select the repository and enter these settings, replacing any that Cloudflare fills in:
+1. **Check the N8N address.** In the project `davi-gg-awards`, open the environment variables. `PUBLIC_N8N_BASE_URL` must hold the real address up to and including `/webhook`, such as `https://n8n.example.com/webhook`. Leave **Contains secret values** off: the address is written into the pages, so Netlify's secret scanning would fail the build.
+2. **Link the repository.** Under **Project configuration** > **Developer settings** > **Continuous deployment**, link the GitHub repository `raszio/quizzer`, with `main` as the production branch. If GitHub asks, give Netlify access to this repository only. Leave the base and package directories empty; the other build settings come from `netlify.toml`.
+3. **Check the first deploy.** If linking did not start one, trigger it from the project's **Deploys** page. Then open `https://davi-gg-awards.netlify.app/` and `/show`. The pages load there, but N8N refuses their requests, because it only allows the final domain ([CORS](docs/n8n-contract.md#cors)).
+4. **Add the domain.** In the project's domain settings, add the custom domain `awards.davi.dev.br`. Keep the DNS at Cloudflare: do not move the zone to Netlify DNS.
+5. **Create the DNS record.** In Cloudflare, in the DNS records of `davi.dev.br`, add:
 
-   | Setting | Value |
-   | :-- | :-- |
-   | Project (Worker) name | `gg-awards` |
-   | Production branch | `main` |
-   | Root directory (path) | `/`, the repository root |
-   | Build command | `npm run build` |
-   | Deploy command | `npx cf deploy astro/dist` |
-   | Build variable | `PUBLIC_N8N_BASE_URL`, with the real N8N address up to and including `/webhook`, such as `https://n8n.example.com/webhook` |
+   | Type | Name | Target | Proxy status |
+   | :-- | :-- | :-- | :-- |
+   | CNAME | `awards` | `davi-gg-awards.netlify.app` | **DNS only** (grey cloud) |
 
-   There is no field for the output folder: it is `astro/dist`, in the deploy command. Cloudflare installs the dependencies by itself.
-4. Select **Save and Deploy**. If the form had no place for the build variable, add it in the Worker under **Settings** > **Build** > **Build variables and secrets**, then run the build again.
-5. In **Settings** > **Build** > **Branch control**, turn off **Enable Preview Builds**. Only `main` is published.
-6. Open `https://awards.davi.dev.br/` and `https://awards.davi.dev.br/show`. The certificate can take a few minutes.
+6. **Check the site.** Open `https://awards.davi.dev.br/` and `https://awards.davi.dev.br/show`. Netlify creates the certificate once it sees the DNS record, which can take a while.
 
-Do not create a DNS record for `awards`: the deploy adds the custom domain, and Cloudflare then creates the record and the certificate. If the deploy fails because the name already has a record, check what uses that record before you delete it.
+Pull requests may also get a Deploy Preview. It shows the pages, but cannot reach N8N, for the same reason as in step 3.
 
 ### Change the N8N address
 
-Edit `PUBLIC_N8N_BASE_URL` under **Settings** > **Build** > **Build variables and secrets**, then run a new build. The address is written into the pages during the build, so the change has no effect until then. Anyone who opens the site can read it: it is kept out of the repository, but it is not a secret.
+Edit `PUBLIC_N8N_BASE_URL` in Netlify, then trigger a new deploy. The address is written into the pages during the build, so the change has no effect until then. Anyone who opens the site can read it: it is kept out of the repository, but it is not a secret.
 
-### Check a deployment locally
+### Check the hosting locally
 
-`npm run build && npx cf deploy astro/dist --dry-run` checks the configuration and the files without a Cloudflare login, and publishes nothing.
+In a normal clone, not a git worktree, `npx netlify-cli serve --offline` builds the site and serves it as Netlify does, without a login. `/` and `/show` must load, and an unknown address must answer 404 with the site's own page.
 
 ## Style
 
