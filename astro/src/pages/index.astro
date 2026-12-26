@@ -1,12 +1,100 @@
 ---
-// The voting page, opened by Guests on their phones.
+// The voting page, opened by Guests on their phones. Each data-view section is
+// one step; src/voting/ decides which one is visible and fills it.
 import Layout from '../layouts/Layout.astro';
+
+const primaryButton = 'min-h-12 w-full cursor-pointer rounded-lg bg-primary px-6 py-3 text-lg font-bold text-on-primary hover:bg-primary-hover';
+const secondaryButton = 'min-h-12 w-full cursor-pointer rounded-lg border border-ink-muted px-6 py-3 text-lg text-ink hover:border-primary hover:text-primary';
+const step = 'flex flex-1 flex-col justify-center text-center';
+const stepTitle = 'text-4xl outline-none sm:text-5xl';
 ---
 <Layout title="Votação" description="Vote nos indicados do GG Awards 2026.">
-  <main class="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
-    <p class="font-heading text-2xl text-primary">GG Awards 2026</p>
-    <h1 class="mt-4 text-5xl sm:text-6xl">Votação</h1>
-    <div class="mt-8 h-px w-24 bg-primary" aria-hidden="true"></div>
-    <p class="mt-8 text-lg text-ink-muted">A votação abre em breve, aqui mesmo.</p>
+  <main class="mx-auto flex min-h-svh max-w-xl flex-col px-5 py-8">
+    <p class="text-center font-heading text-2xl text-primary">GG Awards 2026</p>
+    <p data-status role="status" class="sr-only"></p>
+    <noscript><p class="mt-8 text-center text-lg">Para votar, ative o JavaScript no seu navegador.</p></noscript>
+
+    <section data-view="loading" class={step} hidden>
+      <p class="text-lg text-ink-muted" aria-hidden="true">Carregando…</p>
+    </section>
+
+    <section data-view="phone" class={step} hidden>
+      <h1 tabindex="-1" class={stepTitle}>Votação</h1>
+      <form data-phone-form novalidate class="mt-8 text-left">
+        <label for="phone" class="text-lg font-bold">Seu celular, com DDD</label>
+        <input
+          data-phone-input
+          id="phone"
+          name="phone"
+          type="tel"
+          autocomplete="tel-national"
+          placeholder="(11) 90000-0000"
+          aria-describedby="phone-problem"
+          class="mt-2 block min-h-14 w-full rounded-lg border border-ink-muted bg-surface-alt px-4 text-xl placeholder:text-ink-muted aria-invalid:border-danger"
+        />
+        <p data-phone-problem id="phone-problem" class="mt-2 text-danger empty:hidden"></p>
+        <button type="submit" class:list={[primaryButton, 'mt-6']}>Continuar</button>
+      </form>
+    </section>
+
+    <section data-view="confirm" class={step} hidden>
+      <h1 tabindex="-1" class:list={[stepTitle, 'wrap-anywhere']}>Você é <span data-first-name class="text-primary"></span>?</h1>
+      <div class="mt-10 flex flex-col gap-4">
+        <button type="button" data-action="confirm" class={primaryButton}>Sim, sou eu</button>
+        <button type="button" data-action="back" class={secondaryButton}>Não, corrigir o número</button>
+      </div>
+    </section>
+
+    <section data-view="unavailable" class={step} hidden>
+      <h1 tabindex="-1" class={stepTitle}>Sem resposta</h1>
+      <p class="mt-6 text-lg text-ink-muted">Não conseguimos carregar a votação. Confira sua internet e tente de novo.</p>
+      <div class="mt-10 flex flex-col gap-4">
+        <button type="button" data-action="retry" class={primaryButton}>Tentar de novo</button>
+        <button type="button" data-action="back" class={secondaryButton}>Voltar ao número</button>
+      </div>
+    </section>
+
+    <section data-view="event_not_found" class={step} hidden>
+      <h1 tabindex="-1" class={stepTitle}>Evento não encontrado</h1>
+      <p class="mt-6 text-lg text-ink-muted">Confira o link que você recebeu ou fale com o Davi.</p>
+      <button type="button" data-action="retry" class:list={[primaryButton, 'mt-10']}>Tentar de novo</button>
+    </section>
+
+    <section data-view="contests" hidden>
+      <header class="mt-6 text-center">
+        <h1 data-event-title tabindex="-1" class:list={[stepTitle, 'wrap-anywhere']}></h1>
+        <p class="mt-4 text-lg wrap-anywhere text-ink-muted">Olá, <span data-guest-name class="text-ink"></span>!</p>
+        <button type="button" data-action="change-number" class="min-h-11 cursor-pointer text-primary underline underline-offset-4">Mudar o número</button>
+      </header>
+      <div data-contests class="mt-8 flex flex-col gap-12"></div>
+    </section>
   </main>
+
+  <template data-contest>
+    <section>
+      <h2 data-contest-title class="border-b border-hairline pb-3 text-3xl wrap-anywhere text-primary"></h2>
+      <p data-contest-voted class="mt-3 text-ink-muted">Você já votou nesta categoria.</p>
+      {/* role: Safari does not announce a list without bullets as a list. */}
+      <ul data-nominees role="list" class="mt-4 grid grid-cols-2 gap-3"></ul>
+    </section>
+  </template>
+
+  <template data-nominee>
+    <li class="overflow-hidden rounded-lg border-2 border-transparent bg-surface-alt data-chosen:border-primary">
+      <div class="relative aspect-square">
+        <span data-nominee-initial aria-hidden="true" class="absolute inset-0 flex items-center justify-center font-heading text-6xl text-primary"></span>
+        {/* alt is empty because the name is right below. */}
+        <img data-nominee-photo alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover" />
+      </div>
+      <div class="p-3">
+        <h3 data-nominee-name class="text-xl wrap-anywhere"></h3>
+        <p data-nominee-text class="mt-1 wrap-anywhere text-ink-muted"></p>
+        <p data-nominee-choice class="mt-2 font-bold text-primary"><span aria-hidden="true">✓ </span>Seu voto</p>
+      </div>
+    </li>
+  </template>
+
+  <script>
+    import '../voting/page.ts';
+  </script>
 </Layout>
