@@ -1,0 +1,8 @@
+---
+// /search/ in every Locale but the default (site.config.ts).
+import SearchPage from '../../views/SearchPage.astro';
+import { localePaths } from '../../i18n/locales';
+
+export const getStaticPaths = localePaths;
+---
+<SearchPage />

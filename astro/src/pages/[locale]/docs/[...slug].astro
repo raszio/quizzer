@@ -1,0 +1,8 @@
+---
+import DocPage from '../../../views/DocPage.astro';
+import { docPaths } from '../../../data/docs';
+import { eachPrefixedLocale } from '../../../i18n/locales';
+
+export const getStaticPaths = () => eachPrefixedLocale(docPaths);
+---
+<DocPage {...Astro.props} />

@@ -1,0 +1,31 @@
+---
+// Inline SVG icon from Iconify sets, resolved at build time (no runtime JS,
+// no image files). name: "lucide:server", "simple-icons:whatsapp", "flag:br-4x3".
+import { getIconData, iconToHTML, iconToSVG } from '@iconify/utils';
+import { icons as flag } from '@iconify-json/flag';
+import { icons as lucide } from '@iconify-json/lucide';
+import { icons as simpleIcons } from '@iconify-json/simple-icons';
+import type { IconName } from '../lib/icons';
+
+interface Props {
+  name: IconName;
+  class?: string;
+  /** Accessible label. Without it the icon is decorative. */
+  label?: string;
+}
+
+const sets = { lucide, 'simple-icons': simpleIcons, flag };
+const { name, class: className = 'size-5', label } = Astro.props;
+const [prefix, icon] = name.split(':') as [keyof typeof sets, string];
+
+const data = getIconData(sets[prefix], icon);
+if (!data) throw new Error(`Icon not found: ${name}`);
+
+const { attributes, body } = iconToSVG(data);
+const svg = iconToHTML(body, {
+  ...attributes,
+  class: className,
+  ...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
+});
+---
+<Fragment set:html={svg} />

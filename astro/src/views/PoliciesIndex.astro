@@ -1,0 +1,32 @@
+---
+// /policies/ in the current Locale.
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import PageHero from '../components/PageHero.astro';
+import Section from '../components/Section.astro';
+import { getPolicies, policyUrl } from '../data/policies';
+import { localeOf } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+
+const locale = localeOf(Astro.url.pathname);
+const t = ui[locale];
+const policies = await getPolicies(locale);
+---
+<Layout title={t.policies.title} description={t.policies.description}>
+  <PageHero eyebrow={t.policies.title} title={t.policies.heroTitle} intro={t.policies.intro} />
+
+  <Section>
+    <div class="grid gap-6 md:grid-cols-2">
+      {policies.map((p) => (
+        <a href={policyUrl(p)} class="group flex flex-col rounded-lg border border-hairline p-6 hover:border-primary">
+          <span class="inline-flex size-10 items-center justify-center rounded-md bg-primary-subtle text-primary">
+            <Icon name="lucide:file-text" class="size-5" />
+          </span>
+          <h2 class="mt-4 text-2xl group-hover:text-action">{p.data.title}</h2>
+          <p class="mt-3 text-ink-secondary">{p.data.description}</p>
+          <p class="mt-auto pt-4 text-sm text-ink-secondary">{t.policies.updated} {p.data.updated}</p>
+        </a>
+      ))}
+    </div>
+  </Section>
+</Layout>

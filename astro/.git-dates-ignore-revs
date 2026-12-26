@@ -1,0 +1,5 @@
+# Commits that do not change what a page says, so they do not move its
+# last-modified date (src/lib/git-dates.ts, docs/adr/0010-seo-tags-built-in-code-with-cms-overrides.md).
+# One full hash per line, like .git-blame-ignore-revs. Add a commit here when it
+# touches content files without changing their substance: a migration, a
+# reformat, a rename, a mass fix of links.

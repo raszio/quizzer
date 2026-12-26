@@ -1,0 +1,34 @@
+{
+  "title": "Services",
+  "description": "Description of the services page for search results, in one or two sentences.",
+  "hero": {
+    "eyebrow": "Services",
+    "title": "Title of the services page",
+    "intro": "One sentence that introduces the services."
+  },
+  "items": [
+    {
+      "icon": "lucide:briefcase",
+      "title": "First service",
+      "text": "One or two sentences that describe this service.",
+      "points": ["A strength of the service", "Another strength", "One more strength"]
+    },
+    {
+      "icon": "lucide:wrench",
+      "title": "Second service",
+      "text": "One or two sentences that describe this service.",
+      "points": ["A strength of the service", "Another strength", "One more strength"]
+    }
+  ],
+  "faq": {
+    "title": "Frequently asked questions",
+    "items": [
+      { "q": "A frequently asked question?", "a": "The answer, in one or two sentences." },
+      { "q": "Another frequently asked question?", "a": "The answer, in one or two sentences." }
+    ]
+  },
+  "cta": {
+    "title": "Want to know more?",
+    "text": "Get in touch and we'll put together the right offer for you."
+  }
+}

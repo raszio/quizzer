@@ -1,0 +1,32 @@
+{
+  "description": "Description of the home page for search results, in one or two sentences.",
+  "hero": {
+    "title": "Main title of the home page",
+    "intro": "One or two sentences that say what the company does and for whom.",
+    "primary": "Get in touch",
+    "secondary": "See services"
+  },
+  "badges": ["First strength", "Second strength", "Third strength"],
+  "features": {
+    "title": "Why choose us",
+    "intro": "One sentence that introduces the strengths.",
+    "items": [
+      { "icon": "lucide:sparkles", "title": "First strength", "text": "One sentence that explains this strength." },
+      { "icon": "lucide:shield-check", "title": "Second strength", "text": "One sentence that explains this strength." },
+      { "icon": "lucide:clock", "title": "Third strength", "text": "One sentence that explains this strength." }
+    ]
+  },
+  "steps": {
+    "title": "How it works",
+    "intro": "One sentence that introduces the steps.",
+    "items": [
+      { "title": "First step", "text": "What happens in this step." },
+      { "title": "Second step", "text": "What happens in this step." },
+      { "title": "Third step", "text": "What happens in this step." }
+    ]
+  },
+  "cta": {
+    "title": "Let's talk?",
+    "text": "Tell us what you need and we'll get back to you soon."
+  }
+}

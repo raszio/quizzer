@@ -1,0 +1,70 @@
+---
+// Desktop: inline nav with a hover/focus language menu. Mobile: <details>
+// disclosures for the language switcher and the menu, sharing a name so
+// opening one closes the other. No client JS, except Busca (SearchButton),
+// which still works as a link without it.
+import Icon from './Icon.astro';
+import LanguageSwitcher from './LanguageSwitcher.astro';
+import Logo from './Logo.astro';
+import SearchButton from './search/SearchButton.astro';
+import { siteSections } from '../data/nav';
+import { localeOf, localized, multilingual, type Alternates } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+
+interface Props {
+  /** This page in each Locale, for the language switcher. */
+  alternates: Alternates;
+}
+
+const { alternates } = Astro.props;
+const locale = localeOf(Astro.url.pathname);
+const t = ui[locale];
+const href = (path: string) => localized(path, locale);
+const has = await siteSections(locale);
+
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const current = (href: string) => (path === href ? 'page' : undefined);
+const inside = (href: string) => path.startsWith(href);
+
+const links = [
+  { href: href('/services/'), label: t.nav.services },
+  has.blog && { href: href('/blog/'), label: t.nav.blog },
+  has.docs && { href: href('/docs/'), label: t.nav.helpCenter },
+  { href: href('/contact/'), label: t.nav.contact },
+].filter((l) => !!l);
+
+const link = 'rounded-md px-3 py-2 font-bold text-ink hover:text-action aria-[current=page]:text-action';
+---
+<header class="sticky top-0 z-30 border-b border-hairline bg-surface/95 backdrop-blur">
+  <div class="page-width flex h-18 items-center justify-between gap-3 md:gap-6">
+    <a href={href('/')} class="shrink-0" aria-current={current(href('/'))}>
+      <Logo priority />
+    </a>
+
+    <nav class="hidden items-center gap-2 md:flex" aria-label={t.nav.main}>
+      {links.map((l) => (
+        <a href={l.href} class:list={[link, inside(l.href) && 'text-action']} aria-current={current(l.href)}>{l.label}</a>
+      ))}
+      {multilingual && <LanguageSwitcher alternates={alternates} variant="menu" />}
+      <SearchButton hint class="ml-1" />
+    </nav>
+
+    <div class="flex items-center md:hidden">
+      <SearchButton />
+      {multilingual && <LanguageSwitcher alternates={alternates} variant="disclosure" />}
+      <details name="header-menu" class="group">
+        <summary class="flex cursor-pointer list-none items-center rounded-md p-2 [&::-webkit-details-marker]:hidden">
+          <Icon name="lucide:menu" class="size-6 group-open:hidden" label={t.nav.openMenu} />
+          <Icon name="lucide:x" class="hidden size-6 group-open:block" label={t.nav.closeMenu} />
+        </summary>
+        <nav class="absolute inset-x-0 top-full border-b border-hairline bg-surface shadow-lg" aria-label={t.nav.main}>
+          <ul class="page-width flex flex-col gap-1 py-4">
+            {links.map((l) => (
+              <li><a href={l.href} class:list={[link, 'block', inside(l.href) && 'text-action']} aria-current={current(l.href)}>{l.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,29 @@
+---
+// Highlighted note inside an article. Status colors stay on the icon only
+// (contrast); the text is always ink.
+import Icon from '../Icon.astro';
+import { localeOf } from '../../i18n/locales';
+import { ui } from '../../i18n/ui';
+
+interface Props {
+  type?: 'tip' | 'info' | 'warning';
+  title?: string;
+}
+
+const types = {
+  tip: { icon: 'lucide:lightbulb', color: 'text-action' },
+  info: { icon: 'lucide:info', color: 'text-info' },
+  warning: { icon: 'lucide:triangle-alert', color: 'text-warning' },
+} as const;
+
+const { type = 'tip', title } = Astro.props;
+const t = types[type];
+const defaultTitle = ui[localeOf(Astro.url.pathname)].callout[type];
+---
+<aside class="my-6 flex gap-3 rounded-md border border-hairline-alt bg-surface-alt p-4 text-ink [&_p]:my-0 [&_p+p]:mt-2">
+  <Icon name={t.icon} class:list={['mt-1 size-5 shrink-0', t.color]} />
+  <div>
+    <p class="font-bold">{title ?? defaultTitle}</p>
+    <slot />
+  </div>
+</aside>

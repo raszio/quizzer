@@ -1,0 +1,62 @@
+---
+// Renders a bucket image, by image name or bucket URL. Raster masters go through Astro's image
+// pipeline (AVIF with WebP fallback, srcset sized to the container); SVGs are
+// used as-is.
+import { Picture } from 'astro:assets';
+import { imageAlt, imageSize, imageUrl } from '../lib/images';
+import { imageName } from '../lib/image-ref';
+import { localeOf } from '../i18n/locales';
+
+interface Props {
+  /** Image name or asset bucket URL. */
+  name: string;
+  /** Alt text in the page's Locale; "" for decorative images. Defaults to the image registry's. */
+  alt?: string;
+  /**
+   * Largest width (CSS px) the image is displayed at, i.e. its container's max
+   * width. Derivatives are generated up to 2x this. Defaults to the master's width.
+   */
+  width?: number;
+  /** constrained (default): scales down with its container. full-width: always spans the container. fixed: exactly `width`. */
+  layout?: 'constrained' | 'full-width' | 'fixed';
+  /** Override the generated `sizes` when the image sits in a grid/column narrower than the viewport. */
+  sizes?: string;
+  /** Set on the single above-the-fold (LCP) image of a page. */
+  priority?: boolean;
+  class?: string;
+}
+
+const { layout, sizes, priority = false, class: className } = Astro.props;
+const name = imageName(Astro.props.name);
+const src = imageUrl(name);
+const alt = Astro.props.alt ?? imageAlt(name, localeOf(Astro.url.pathname));
+
+const master = await imageSize(name);
+const width = Math.min(Astro.props.width ?? master.width, master.width);
+const height = Math.round((width * master.height) / master.width);
+---
+{name.endsWith('.svg') ? (
+  <img
+    src={src}
+    alt={alt}
+    width={width}
+    height={height}
+    class={className}
+    loading={priority ? 'eager' : 'lazy'}
+    decoding="async"
+    fetchpriority={priority ? 'high' : undefined}
+  />
+) : (
+  <Picture
+    src={src}
+    alt={alt}
+    width={width}
+    height={height}
+    layout={layout}
+    sizes={sizes}
+    priority={priority}
+    formats={['avif']}
+    fallbackFormat="webp"
+    class={className}
+  />
+)}

@@ -1,0 +1,180 @@
+---
+// /contact/ in the current Locale. The form posts to the endpoint in
+// site.config.ts (e.g. Basin) with a hidden `language` field, so the team
+// answers in the visitor's language. The redirect after a no-JS submission is
+// set per form in the form service's dashboard (/sent/). Without an endpoint,
+// the page shows only the contact details.
+import Layout from '../layouts/Layout.astro';
+import Button from '../components/Button.astro';
+import Icon from '../components/Icon.astro';
+import PageHero from '../components/PageHero.astro';
+import Section from '../components/Section.astro';
+import { company, contact, hours, whatsappUrl } from '../data/site';
+import { telUrl } from '../lib/company';
+import { localeInfo, localeOf, localized } from '../i18n/locales';
+import { pageCopy } from '../data/pages';
+import { ui } from '../i18n/ui';
+
+const locale = localeOf(Astro.url.pathname);
+const c = await pageCopy('contactPage', locale);
+const t = ui[locale];
+const whatsapp = whatsappUrl(t.whatsapp.hello);
+
+const field = 'mt-2 w-full rounded-md border border-hairline bg-surface px-4 py-3 text-ink placeholder:text-ink-muted focus:border-action';
+const label = 'block font-bold';
+const phones = [
+  { number: contact.phone, title: t.company.phone, icon: 'lucide:phone' as const },
+  { number: contact.mobile, title: t.company.mobile, icon: 'lucide:smartphone' as const },
+].flatMap((p) => (p.number ? [{ ...p, number: p.number }] : []));
+---
+<Layout title={c.title} description={c.description} seo={c.seo}>
+  <PageHero
+    eyebrow={c.title}
+    title={c.heroTitle}
+    intro={c.intro}
+  />
+
+  <Section>
+    <div class:list={['grid gap-14', contact.formEndpoint && 'lg:grid-cols-[1fr_1.4fr]']}>
+      <div class="space-y-8">
+        {whatsapp && contact.whatsapp && (
+          <div>
+            <h2 class="flex items-center gap-2 text-xl"><Icon name="simple-icons:whatsapp" class="size-5 text-action" /> WhatsApp</h2>
+            <p class="mt-2 text-ink-secondary">{contact.whatsapp.display}</p>
+            <Button href={whatsapp} icon="simple-icons:whatsapp" class="mt-4">{t.whatsapp.cta}</Button>
+          </div>
+        )}
+        <div>
+          <h2 class="flex items-center gap-2 text-xl"><Icon name="lucide:mail" class="size-5 text-action" /> {c.email}</h2>
+          <p class="mt-2"><a href={`mailto:${contact.email}`} class="text-action underline hover:text-action-pressed">{contact.email}</a></p>
+        </div>
+        {phones.map(({ number, title, icon }) => (
+          <div>
+            <h2 class="flex items-center gap-2 text-xl"><Icon name={icon} class="size-5 text-action" /> {title}</h2>
+            <p class="mt-2"><a href={telUrl(number.digits)} class="text-action underline hover:text-action-pressed">{number.display}</a></p>
+          </div>
+        ))}
+        {company.addressLine && (
+          <div>
+            <h2 class="flex items-center gap-2 text-xl"><Icon name="lucide:map-pin" class="size-5 text-action" /> {t.company.address}</h2>
+            <p class="mt-2 text-ink-secondary">{company.addressLine}</p>
+            {company.maps && <p class="mt-2"><a href={company.maps} target="_blank" rel="noopener" class="text-action underline hover:text-action-pressed">{t.company.maps}</a></p>}
+          </div>
+        )}
+        <div>
+          <h2 class="flex items-center gap-2 text-xl"><Icon name="lucide:clock" class="size-5 text-action" /> {c.hours}</h2>
+          <p class="mt-2 text-ink-secondary">{hours[locale].regular}</p>
+          {hours[locale].emergencies && <p class="mt-2 text-ink-secondary">{hours[locale].emergencies}</p>}
+        </div>
+      </div>
+
+      {contact.formEndpoint && (
+      <div class="rounded-lg border border-hairline p-6 sm:p-8">
+        <h2 class="text-2xl">{c.writeTitle}</h2>
+        <p class="mt-2 text-ink-secondary">{c.writeText}</p>
+
+        <form id="contact-form" action={contact.formEndpoint} method="POST" data-sending={c.sending} data-send={c.send} class="mt-8 space-y-6">
+          <input type="hidden" name="language" value={localeInfo[locale].name} />
+          <div class="grid gap-6 sm:grid-cols-2">
+            <div>
+              <label for="name" class={label}>{c.name}</label>
+              <input id="name" name="name" type="text" autocomplete="name" required class={field} />
+            </div>
+            <div>
+              <label for="email" class={label}>{c.email}</label>
+              <input id="email" name="email" type="email" autocomplete="email" required class={field} />
+            </div>
+            <div>
+              <label for="phone" class={label}>{c.phone} <span class="font-normal text-ink-secondary">{c.optional}</span></label>
+              <input id="phone" name="phone" type="tel" autocomplete="tel" class={field} />
+            </div>
+            <div>
+              <label for="service" class={label}>{c.service}</label>
+              <select id="service" name="service" required class={field}>
+                {c.services.map((s) => <option value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="message" class={label}>{c.message}</label>
+            <textarea id="message" name="message" rows="5" required class={field}></textarea>
+          </div>
+          <p class="text-sm text-ink-secondary">
+            {c.privacyBefore} <a href={localized('/policies/privacy/', locale)} class="text-action underline">{c.privacyLink}</a>.
+          </p>
+          <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-bold text-white transition-colors hover:bg-primary-hover active:bg-primary-active disabled:cursor-wait disabled:opacity-60">
+            <span data-idle class="contents"><Icon name="lucide:send" class="size-5" /></span>
+            <span data-busy class="contents" hidden><Icon name="lucide:loader-circle" class="size-5 animate-spin" /></span>
+            <span data-label>{c.send}</span>
+          </button>
+          <p id="form-error" role="alert" class="flex items-start gap-2 font-bold text-danger" hidden>
+            <Icon name="lucide:circle-alert" class="mt-0.5 size-5 shrink-0" />
+            <span>{c.error} <a href={`mailto:${contact.email}`} class="underline">{c.errorLink}</a>.</span>
+          </p>
+        </form>
+
+        <div id="form-success" role="status" tabindex="-1" class="mt-8 rounded-md border border-success p-6 outline-none" hidden>
+          <Icon name="lucide:circle-check" class="size-10 text-success" />
+          <p class="mt-4 text-xl font-bold">{c.sentTitle}</p>
+          <p class="mt-2 text-ink-secondary">{c.sentText}</p>
+          <button type="button" id="form-again" class="mt-6 font-bold text-action underline hover:text-action-pressed">{c.again}</button>
+        </div>
+      </div>
+      )}
+    </div>
+  </Section>
+</Layout>
+
+<script>
+  // Without JS the form posts straight to the form service, which redirects to
+  // /sent/. With JS we submit in place and ask for JSON, so a 200 means the
+  // message went through.
+  const form = document.querySelector<HTMLFormElement>('#contact-form');
+  if (form) setUp(form);
+
+  function setUp(form: HTMLFormElement) {
+  const error = document.querySelector<HTMLElement>('#form-error')!;
+  const success = document.querySelector<HTMLElement>('#form-success')!;
+  const again = document.querySelector<HTMLButtonElement>('#form-again')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const [idle, busy, label] = (['idle', 'busy', 'label'] as const).map(
+    (part) => button.querySelector<HTMLElement>(`[data-${part}]`)!,
+  );
+
+  function setBusy(on: boolean) {
+    button.disabled = on;
+    idle.hidden = on;
+    busy.hidden = !on;
+    label.textContent = (on ? form.dataset.sending : form.dataset.send)!;
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    error.hidden = true;
+    setBusy(true);
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      form.reset();
+      form.hidden = true;
+      success.hidden = false;
+      success.focus();
+    } catch {
+      error.hidden = false;
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  again.addEventListener('click', () => {
+    success.hidden = true;
+    form.hidden = false;
+    form.querySelector<HTMLInputElement>('#name')!.focus();
+  });
+  }
+</script>

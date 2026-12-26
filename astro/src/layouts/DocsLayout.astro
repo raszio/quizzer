@@ -1,0 +1,96 @@
+---
+// Help center shell: sidebar (a disclosure on mobile), breadcrumb, article
+// column, "on this page" headings on wide screens and the support box.
+import Layout from './Layout.astro';
+import Icon from '../components/Icon.astro';
+import DocsSidebar from '../components/docs/DocsSidebar.astro';
+import SupportBox from '../components/docs/SupportBox.astro';
+import { getDocsNav, type DocSection } from '../data/docs';
+import type { SeoOverrides } from '../lib/schemas';
+import type { PageInfo } from '../lib/structured-data';
+import type { Thing } from 'schema-dts';
+import { localeOf, localized } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+
+interface Props {
+  title: string;
+  description: string;
+  section?: DocSection;
+  /** h2 headings for "Nesta página" / "On this page". */
+  headings?: { slug: string; text: string }[];
+  seo?: SeoOverrides;
+  modified?: Date;
+  entity?: (page: PageInfo) => Thing;
+}
+
+const { title, description, section, headings = [], seo, modified, entity } = Astro.props;
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const locale = localeOf(path);
+const t = ui[locale];
+const nav = await getDocsNav(locale);
+const sectionPath = section?.url;
+---
+<Layout
+  title={`${title} · ${t.docs.title}`}
+  name={title}
+  description={description}
+  seo={seo}
+  modified={modified}
+  entity={entity}
+  crumbs={[
+    { name: t.docs.title, path: localized('/docs/', locale) },
+    ...(section && path !== sectionPath ? [{ name: section.label, path: section.url }] : []),
+  ]}
+>
+  <div class="page-width py-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12 lg:py-14 xl:grid-cols-[15rem_minmax(0,1fr)_12rem]">
+    <details class="group mb-8 rounded-lg border border-hairline lg:hidden">
+      <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-bold [&::-webkit-details-marker]:hidden">
+        {t.docs.browse}
+        <Icon name="lucide:chevron-down" class="size-5 transition-transform group-open:rotate-180" />
+      </summary>
+      <nav class="border-t border-hairline p-3" aria-label={t.docs.title}>
+        <DocsSidebar nav={nav} path={path} />
+      </nav>
+    </details>
+
+    <nav class="sticky top-24 hidden max-h-[calc(100vh-7rem)] self-start overflow-y-auto pb-8 lg:block" aria-label={t.docs.title}>
+      <DocsSidebar nav={nav} path={path} />
+    </nav>
+
+    <div class="min-w-0">
+      <nav aria-label={t.breadcrumb} class="text-sm text-ink-secondary">
+        <ol class="flex flex-wrap items-center gap-1">
+          <li><a href={localized('/docs/', locale)} class="hover:text-action">{t.docs.title}</a></li>
+          {section && path !== sectionPath && (
+            <li class="flex items-center gap-1">
+              <Icon name="lucide:chevron-right" class="size-4" />
+              <a href={sectionPath} class="hover:text-action">{section.label}</a>
+            </li>
+          )}
+        </ol>
+      </nav>
+      <article class="mt-4">
+        <h1 class="max-w-3xl text-4xl sm:text-5xl">{title}</h1>
+        <slot name="lead" />
+        <div class="prose prose-slate mt-8 max-w-3xl prose-headings:font-heading prose-headings:tracking-[-0.02em] prose-headings:scroll-mt-24 prose-a:text-action prose-code:before:content-none prose-code:after:content-none">
+          <slot />
+        </div>
+      </article>
+      <div class="max-w-3xl">
+        <slot name="after" />
+        <SupportBox topic={section && path !== sectionPath ? title : undefined} />
+      </div>
+    </div>
+
+    {headings.length > 1 && (
+      <nav class="sticky top-24 hidden self-start text-sm xl:block" aria-label={t.onThisPage}>
+        <p class="font-bold text-ink">{t.onThisPage}</p>
+        <ul class="mt-3 space-y-2 border-l border-hairline">
+          {headings.map((h) => (
+            <li><a href={`#${h.slug}`} class="-ml-px block border-l border-transparent pl-3 text-ink-secondary hover:border-action hover:text-action">{h.text}</a></li>
+          ))}
+        </ul>
+      </nav>
+    )}
+  </div>
+</Layout>

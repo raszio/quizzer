@@ -1,0 +1,51 @@
+---
+// Home page in the current Locale. Text comes from src/content/pages/<locale>/home.json (Page copy).
+import Layout from '../layouts/Layout.astro';
+import Button from '../components/Button.astro';
+import CtaBand from '../components/CtaBand.astro';
+import FeatureGrid from '../components/FeatureGrid.astro';
+import Icon from '../components/Icon.astro';
+import Section from '../components/Section.astro';
+import Steps from '../components/Steps.astro';
+import { pageCopy } from '../data/pages';
+import { localeOf, localized } from '../i18n/locales';
+
+const locale = localeOf(Astro.url.pathname);
+const copy = await pageCopy('homePage', locale);
+---
+<Layout description={copy.description} seo={copy.seo}>
+  <section class="border-b border-hairline py-20 sm:py-28">
+    <div class="page-width">
+      <div class="max-w-3xl">
+        <h1 class="text-5xl sm:text-7xl">{copy.hero.title}</h1>
+        <p class="mt-6 text-xl text-ink-secondary sm:text-2xl">
+          {copy.hero.intro}
+        </p>
+        <div class="mt-10 flex flex-col gap-3 sm:flex-row">
+          <Button href={localized('/contact/', locale)} icon="lucide:message-circle">{copy.hero.primary}</Button>
+          <Button href={localized('/services/', locale)} variant="secondary">{copy.hero.secondary}</Button>
+        </div>
+      </div>
+      {copy.badges.length > 0 && (
+        <ul class="mt-14 flex flex-wrap gap-x-8 gap-y-3 text-ink-secondary">
+          {copy.badges.map((badge) => (
+            <li class="flex items-center gap-2">
+              <Icon name="lucide:check" class="size-5 text-action" />
+              {badge}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+
+  <Section title={copy.features.title} intro={copy.features.intro}>
+    <FeatureGrid items={copy.features.items} />
+  </Section>
+
+  <Section tone="alt" title={copy.steps.title} intro={copy.steps.intro}>
+    <Steps items={copy.steps.items} />
+  </Section>
+
+  <CtaBand title={copy.cta.title} text={copy.cta.text} />
+</Layout>

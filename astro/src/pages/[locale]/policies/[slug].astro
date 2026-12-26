@@ -1,0 +1,8 @@
+---
+import PolicyPage from '../../../views/PolicyPage.astro';
+import { policyPaths } from '../../../data/policies';
+import { eachPrefixedLocale } from '../../../i18n/locales';
+
+export const getStaticPaths = () => eachPrefixedLocale(policyPaths);
+---
+<PolicyPage {...Astro.props} />

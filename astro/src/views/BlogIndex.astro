@@ -1,0 +1,27 @@
+---
+// /blog/ in the current Locale.
+import Layout from '../layouts/Layout.astro';
+import CtaBand from '../components/CtaBand.astro';
+import PageHero from '../components/PageHero.astro';
+import Section from '../components/Section.astro';
+import PostCard from '../components/blog/PostCard.astro';
+import { getPosts } from '../data/blog';
+import { localeOf } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+
+const locale = localeOf(Astro.url.pathname);
+const t = ui[locale];
+const posts = await getPosts(locale);
+---
+<Layout title={t.nav.blog} description={t.blog.description}>
+  <PageHero title={t.nav.blog} intro={t.blog.intro} />
+
+  <Section>
+    {posts.length === 0 && <p class="text-lg text-ink-secondary">{t.blog.empty}</p>}
+    <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  </Section>
+
+  <CtaBand title={t.cta.questionTitle} text={t.cta.questionText} />
+</Layout>

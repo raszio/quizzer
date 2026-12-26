@@ -1,0 +1,23 @@
+{
+  "name": "astro-starter",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "astro"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w astro",
+    "build": "npm run build -w astro",
+    "preview": "npm run preview -w astro",
+    "lint": "eslint .",
+    "perf:sitespeed": "npx sitespeed.io $(node astro/scripts/site-url.ts) -b chrome --crawler.depth 3 --crawler.maxPages 200",
+    "perf:unlighthouse": "npx unlighthouse --site $(node astro/scripts/site-url.ts)"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.13.0",
+    "eslint-plugin-astro": "^3.2.1",
+    "globals": "^17.13.0",
+    "typescript-eslint": "^8.71.2"
+  }
+}

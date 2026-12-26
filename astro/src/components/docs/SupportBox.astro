@@ -1,0 +1,30 @@
+---
+// "Didn't solve it?" box at the end of help center pages.
+import Button from '../Button.astro';
+import Icon from '../Icon.astro';
+import { contact, hours, whatsappUrl } from '../../data/site';
+import { localeOf } from '../../i18n/locales';
+import { ui } from '../../i18n/ui';
+
+interface Props {
+  /** Page title, used in the pre-filled WhatsApp message. */
+  topic?: string;
+}
+
+const { topic } = Astro.props;
+const locale = localeOf(Astro.url.pathname);
+const t = ui[locale];
+const whatsapp = whatsappUrl(topic ? t.whatsapp.helpQuestion(topic) : t.whatsapp.hello);
+---
+<aside class="mt-16 flex flex-col gap-6 rounded-lg border border-hairline p-6 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex gap-4">
+    <Icon name="lucide:circle-help" class="mt-1 size-6 shrink-0 text-action" />
+    <div>
+      <h2 class="text-xl">{t.docs.supportTitle}</h2>
+      <p class="mt-1 text-ink-secondary">
+        {t.docs.supportText} <a href={`mailto:${contact.email}`} class="text-action underline">{contact.email}</a>. {hours[locale].regular}
+      </p>
+    </div>
+  </div>
+  {whatsapp && <Button href={whatsapp} icon="simple-icons:whatsapp" class="shrink-0">{t.whatsapp.cta}</Button>}
+</aside>

@@ -1,0 +1,15 @@
+---
+// A Markdown image in an entry body (`![description](url)`, inserted by the CMS),
+// rendered like a Screenshot. `npm run check:images` (before every build) fails
+// on one outside the asset bucket or without a description; RemoteImage also
+// rejects a URL outside the bucket.
+import RemoteImage from './RemoteImage.astro';
+
+interface Props {
+  src: string;
+  alt: string;
+}
+
+const { src, alt } = Astro.props;
+---
+<RemoteImage name={src} alt={alt} width={768} class="not-prose my-8 rounded-lg border border-hairline" />

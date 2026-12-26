@@ -1,0 +1,18 @@
+---
+interface Props {
+  items: { title: string; text: string }[];
+  /** Steps per row on wide screens. */
+  columns?: 3 | 4;
+}
+
+const { items, columns = 3 } = Astro.props;
+---
+<ol class:list={['grid gap-10', columns === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3']}>
+  {items.map((item, i) => (
+    <li class="border-t-2 border-primary pt-6">
+      <span class="font-mono text-sm font-bold text-action">{String(i + 1).padStart(2, '0')}</span>
+      <h3 class="mt-2 text-xl">{item.title}</h3>
+      <p class="mt-2 text-ink-secondary">{item.text}</p>
+    </li>
+  ))}
+</ol>

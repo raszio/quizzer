@@ -1,0 +1,31 @@
+---
+// One Seção of the Central de ajuda.
+import DocsLayout from '../layouts/DocsLayout.astro';
+import { docUrl, type SectionNav } from '../data/docs';
+
+interface Props {
+  section: SectionNav;
+}
+
+const { section } = Astro.props;
+---
+<DocsLayout title={section.label} description={section.description} section={section}>
+  <p slot="lead" class="mt-4 max-w-3xl text-xl text-ink-secondary">{section.description}</p>
+  <div class="not-prose space-y-10">
+    {section.items.map((group) => (
+      <section>
+        {group.label && <h2 class="text-2xl">{group.label}</h2>}
+        <ul class="mt-4 divide-y divide-hairline rounded-lg border border-hairline">
+          {group.docs.map((doc) => (
+            <li>
+              <a href={docUrl(doc)} class="block p-4 hover:bg-primary-subtle">
+                <span class="font-bold text-action">{doc.data.title}</span>
+                <span class="mt-1 block text-ink-secondary">{doc.data.description}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</DocsLayout>

@@ -1,0 +1,114 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WhatsAppFloat from '../components/WhatsAppFloat.astro';
+import SearchDialog from '../components/search/SearchDialog.astro';
+import ConsentBanner from '../components/ConsentBanner.astro';
+import Seo from '../components/Seo.astro';
+import SiteScripts from '../components/SiteScripts.astro';
+import { company, companyInfo, siteDescription } from '../data/site';
+import { hasImage, imageUrl } from '../lib/images';
+import { imageName } from '../lib/image-ref';
+import { shareImage } from '../lib/share-image';
+import { pageGraph, type PageInfo } from '../lib/structured-data';
+import type { SeoOverrides } from '../lib/schemas';
+import { localeInfo, localeOf, localized, locales, translatePath, unlocalized, type Alternates } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+import type { Thing } from 'schema-dts';
+
+interface Props {
+  /** Page title, without the brand. Omit on the home page. */
+  title?: string;
+  /** The page's own name in its breadcrumb and structured data, when the title adds more (Páginas de ajuda). Defaults to title. */
+  name?: string;
+  /** Meta description. Defaults to the site description of the Dados da empresa. */
+  description?: string;
+  /** Share image: image name or asset bucket URL. Defaults to the default share image. */
+  image?: string;
+  /** Marks the page as an article (Artigos). */
+  article?: { published: Date; author: string; section: string };
+  /** Last change of the page's content (lib/git-dates.ts). */
+  modified?: Date;
+  /** Keeps the page out of search engines and the sitemap. */
+  noindex?: boolean;
+  /**
+   * This page in each Locale, for hreflang and the language switcher. Defaults
+   * to the same path in every Locale; pass it when slugs differ (Artigos).
+   */
+  alternates?: Alternates;
+  /** The CMS overrides of the page's entry or Page copy. */
+  seo?: SeoOverrides;
+  /** Breadcrumb steps between home and this page, with Locale-prefixed paths. Ignored on the home page. */
+  crumbs?: { name: string; path: string }[];
+  /** The page's main structured data entity (lib/structured-data.ts), e.g. its BlogPosting. */
+  entity?: (page: PageInfo) => Thing;
+}
+
+const { title, article, modified, seo, crumbs = [], entity } = Astro.props;
+const locale = localeOf(Astro.url.pathname);
+const description = Astro.props.description ?? siteDescription[locale];
+const t = ui[locale];
+const site = Astro.site!;
+const alternates: Alternates =
+  Astro.props.alternates ?? Object.fromEntries(locales.map((l) => [l, translatePath(Astro.url.pathname, l)]));
+// /search has its own Busca panel, so it skips the dialog.
+const onSearchPage = unlocalized(Astro.url.pathname).replace(/\/$/, '') === '/search';
+const pageTitle = seo?.title ?? title;
+const fullTitle = pageTitle ? `${pageTitle} | ${company.brand}` : company.brand;
+const absolute = (path: string) => new URL(path, site).href;
+const name = Astro.props.name ?? title ?? company.brand;
+const image = await shareImage(
+  seo?.image ? imageName(seo.image) : Astro.props.image && imageName(Astro.props.image),
+  name,
+  locale,
+  site,
+);
+const page: PageInfo = { site, company: companyInfo, url: absolute(Astro.url.pathname), locale, name, description, image: image?.url, modified };
+const home = { name: t.nav.home, url: absolute(localized('/', locale)) };
+const graph = pageGraph(page, title ? crumbs.map((c) => ({ name: c.name, url: absolute(c.path) })) : undefined, home, entity?.(page));
+---
+<html lang={localeInfo[locale].htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    {/* Once registered in src/data/images.json. */}
+    {hasImage('brand/favicon.svg') && <link rel="icon" type="image/svg+xml" href={imageUrl('brand/favicon.svg')} />}
+    {hasImage('brand/favicon-padding.png') && <link rel="icon" type="image/png" href={imageUrl('brand/favicon-padding.png')} />}
+    {hasImage('brand/favicon-padding.png') && <link rel="apple-touch-icon" href={imageUrl('brand/favicon-padding.png')} />}
+    <meta name="viewport" content="width=device-width" />
+    <meta name="generator" content={Astro.generator} />
+
+    <Seo
+      title={fullTitle}
+      description={description}
+      url={page.url}
+      locale={locale}
+      alternates={Object.fromEntries(Object.entries(alternates).map(([l, path]) => [l, absolute(path)]))}
+      noindex={!!(Astro.props.noindex || seo?.noindex)}
+      image={image}
+      article={article}
+      modified={modified}
+      graph={graph}
+    />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="application/rss+xml" title={t.layout.rssTitle(company.brand)} href={localized('/feed.xml', locale)} />
+    <slot name="head" />
+    <SiteScripts placement="head" />
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <SiteScripts placement="bodyStart" />
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded focus:bg-primary focus:p-4 focus:text-white">
+      {t.layout.skipToContent}
+    </a>
+
+    <Header alternates={alternates} />
+    <main id="main-content" class="grow">
+      <slot />
+    </main>
+    <Footer />
+    <WhatsAppFloat />
+    {!onSearchPage && <SearchDialog />}
+    <ConsentBanner />
+    <SiteScripts placement="bodyEnd" />
+  </body>
+</html>

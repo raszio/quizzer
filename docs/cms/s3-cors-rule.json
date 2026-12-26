@@ -1,0 +1,8 @@
+{
+  "ID": "DOMAIN-cms",
+  "AllowedOrigins": ["https://DOMAIN", "http://localhost:4321"],
+  "AllowedMethods": ["GET", "HEAD", "PUT"],
+  "AllowedHeaders": ["*"],
+  "ExposeHeaders": ["ETag"],
+  "MaxAgeSeconds": 3600
+}

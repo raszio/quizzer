@@ -1,0 +1,24 @@
+---
+// The Busca modal, opened by SearchButton or Ctrl+K / ⌘K. Full screen on
+// mobile, a centered panel from md up.
+import SearchPanel from './SearchPanel.astro';
+import { localeOf } from '../../i18n/locales';
+import { ui } from '../../i18n/ui';
+
+const t = ui[localeOf(Astro.url.pathname)];
+---
+<dialog
+  id="search-dialog"
+  aria-label={t.search.label}
+  class="m-0 h-dvh max-h-none w-full max-w-none bg-surface text-ink backdrop:bg-ink/50 md:mx-auto md:mt-[12vh] md:h-fit md:max-w-2xl md:rounded-xl md:border md:border-hairline md:shadow-2xl"
+>
+  <SearchPanel variant="dialog" />
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#search-dialog')!;
+  // A click on the backdrop lands on the <dialog> itself.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+</script>

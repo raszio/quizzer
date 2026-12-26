@@ -1,0 +1,76 @@
+---
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import { bannerActive, bannerCopy } from '../data/scripts';
+import { company, contact, hours, siteDescription, social, whatsappUrl } from '../data/site';
+import { siteSections } from '../data/nav';
+import { getPolicies, policyUrl } from '../data/policies';
+import { telUrl } from '../lib/company';
+import { localeOf, localized } from '../i18n/locales';
+import { ui } from '../i18n/ui';
+
+const year = new Date().getFullYear();
+const locale = localeOf(Astro.url.pathname);
+const t = ui[locale];
+const href = (path: string) => localized(path, locale);
+const has = await siteSections(locale);
+const policies = await getPolicies(locale);
+const whatsapp = whatsappUrl(t.whatsapp.hello);
+
+// On the alt surface: ink-secondary, never ink-muted (contrast).
+const link = 'hover:text-action';
+---
+<footer class="border-t border-hairline-alt bg-surface-alt text-ink-secondary">
+  <div class="page-width grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <Logo />
+      <p class="mt-4">{siteDescription[locale]}</p>
+      {social.length > 0 && (
+        <ul class="mt-5 flex flex-wrap gap-3">
+          {social.map((s) => (
+            <li>
+              <a href={s.url} target="_blank" rel="noopener" class={link}>
+                <Icon name={s.icon} class="size-5" label={s.label} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+
+    <div>
+      <h2 class="text-base text-ink">{t.footer.support}</h2>
+      <ul class="mt-3 space-y-2">
+        {has.docs && <li><a href={href('/docs/')} class={link}>{t.nav.helpCenter}</a></li>}
+        {whatsapp && contact.whatsapp && <li><a href={whatsapp} target="_blank" rel="noopener" class={link}>WhatsApp {contact.whatsapp.display}</a></li>}
+        {contact.phone && <li><a href={telUrl(contact.phone.digits)} class={link}>{t.company.phone} {contact.phone.display}</a></li>}
+        {contact.mobile && <li><a href={telUrl(contact.mobile.digits)} class={link}>{t.company.mobile} {contact.mobile.display}</a></li>}
+        <li><a href={`mailto:${contact.email}`} class={link}>{contact.email}</a></li>
+        <li>{hours[locale].regular}</li>
+        {company.addressLine && (
+          <li>
+            {company.maps ? <a href={company.maps} target="_blank" rel="noopener" class={link}>{company.addressLine}</a> : company.addressLine}
+          </li>
+        )}
+      </ul>
+    </div>
+
+    <nav aria-label={t.footer.company}>
+      <h2 class="text-base text-ink">{t.footer.company}</h2>
+      <ul class="mt-3 space-y-2">
+        <li><a href={href('/services/')} class={link}>{t.nav.services}</a></li>
+        {has.blog && <li><a href={href('/blog/')} class={link}>{t.nav.blog}</a></li>}
+        <li><a href={href('/contact/')} class={link}>{t.nav.contact}</a></li>
+        {policies.length > 1 && <li><a href={href('/policies/')} class={link}>{t.footer.policies}</a></li>}
+        {policies.map((p) => <li><a href={policyUrl(p)} class={link}>{p.data.title}</a></li>)}
+      </ul>
+    </nav>
+  </div>
+
+  <div class="border-t border-hairline-alt">
+    <p class="page-width py-6 text-sm">
+      © {year} {company.brand} · {company.legalName} · {company.taxIdLabel} {company.taxId}{company.city && ` · ${company.city}`}
+      {bannerActive && <> · <button type="button" data-consent-open class={`underline ${link}`}><Icon name="lucide:cookie" class="mr-1 inline size-[1.1em] align-[-0.2em]" />{bannerCopy.preferences[locale]}</button></>}
+    </p>
+  </div>
+</footer>

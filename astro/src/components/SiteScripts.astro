@@ -1,0 +1,14 @@
+---
+// The Scripts of one placement, as pasted in the CMS, production builds only.
+// A Script that waits for consent stays inert in a <template> until
+// ConsentBanner activates it.
+import { scripts } from '../data/scripts';
+import type { Placement } from '../lib/scripts';
+
+interface Props {
+  placement: Placement;
+}
+
+const here = import.meta.env.PROD ? scripts.filter((s) => s.placement === Astro.props.placement) : [];
+---
+{here.map((s) => (s.mode === 'always' ? <Fragment set:html={s.code} /> : <template data-consent={s.category} set:html={s.code} />))}

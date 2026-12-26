@@ -1,0 +1,67 @@
+---
+// Header entry to Busca. A plain link to /search (or /en/search); with JS it opens the
+// dialog instead, and Ctrl+K / ⌘K does the same from anywhere.
+import Icon from '../Icon.astro';
+import { localeOf, localized } from '../../i18n/locales';
+import { ui } from '../../i18n/ui';
+
+interface Props {
+  /** Shows the keyboard shortcut next to the icon (desktop). */
+  hint?: boolean;
+  class?: string;
+}
+
+const { hint = false, class: className } = Astro.props;
+const locale = localeOf(Astro.url.pathname);
+---
+<a
+  href={localized('/search/', locale)}
+  data-search-open
+  aria-label={ui[locale].search.label}
+  class:list={['inline-flex items-center gap-2 rounded-md p-2 text-ink hover:text-action', className]}
+>
+  <Icon name="lucide:search" class={hint ? 'size-5' : 'size-6'} />
+  {hint && (
+    <kbd data-search-kbd hidden class="rounded border border-hairline px-1.5 py-0.5 font-mono text-xs text-ink-secondary">Ctrl K</kbd>
+  )}
+</a>
+
+<script>
+  import { loadSearch } from '../../lib/search-loader';
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
+  // On /search there is no dialog: focus the page's own input instead.
+  function open() {
+    const dialog = document.querySelector<HTMLDialogElement>('#search-dialog');
+    if (dialog && !dialog.open) dialog.showModal();
+    const input = (dialog ?? document).querySelector<HTMLInputElement>('[data-search-panel] input');
+    input?.focus();
+    input?.select();
+  }
+
+  for (const trigger of document.querySelectorAll<HTMLElement>('[data-search-open]')) {
+    trigger.setAttribute('aria-keyshortcuts', isMac ? 'Meta+K' : 'Control+K');
+    trigger.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // new tab or window: let the link work
+      e.preventDefault();
+      open();
+    });
+    // Warm up while the pointer is on its way to the click.
+    for (const type of ['pointerenter', 'focus']) {
+      trigger.addEventListener(type, () => loadSearch().catch(() => {}), { once: true });
+    }
+  }
+
+  for (const kbd of document.querySelectorAll<HTMLElement>('[data-search-kbd]')) {
+    kbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+    kbd.hidden = false;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      open();
+    }
+  });
+</script>

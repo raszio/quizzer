@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* ==========================================================================
+   BRAND TOKENS (Tailwind v4)
+   ==========================================================================
+   Role tokens: what pages and components use (bg-primary, text-ink,
+   border-hairline, ...). They name a purpose, never a color, so a client's
+   brand is applied by changing the values below and nothing else.
+   The template ships a neutral blue and slate; keep text roles at WCAG AA
+   contrast (4.5:1) on the surfaces they sit on. */
+
+@theme {
+  /* Brand: buttons, the CTA band, icon chips */
+  --color-primary: #1E40AF;
+  --color-primary-hover: #1E3A8A;
+  --color-primary-active: #172554;
+  --color-primary-subtle: #EFF6FF;
+
+  /* Links, focus rings, active nav items */
+  --color-action: #1D4ED8;
+  --color-action-pressed: #1E40AF;
+
+  /* Illustrations and decorative accents; never text */
+  --color-graphic: #60A5FA;
+
+  /* Backgrounds: alt is the tinted band (footer, alternate sections) */
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F8FAFC;
+  --color-surface-alt-strong: #F1F5F9;
+
+  /* Dividers and borders */
+  --color-hairline: #E2E8F0;
+  --color-hairline-alt: #E2E8F0;
+
+  /* Text */
+  --color-ink: #1E293B;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+
+  /* Status */
+  --color-success: #059669;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+  --color-info: #0284C7;
+
+  /* Each device's own UI font, so there is nothing to download. */
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Content column shared by header, sections and footer */
+@utility page-width {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+/* ==========================================================================
+   GLOBAL STYLES
+   ========================================================================== */
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply font-body text-ink bg-surface antialiased selection:bg-primary selection:text-white;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading font-bold tracking-[-0.02em] text-balance;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-action;
+  }
+}
