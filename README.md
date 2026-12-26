@@ -7,7 +7,7 @@ The site of GG Awards 2026, a live awards night for about 30 friends on New Year
 
 It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Cloudflare at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
-Both pages are placeholders for now; voting and the presentation are built in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
+On `/`, guests can identify themselves and see the contests and their votes. Casting votes and the presentation are still to be built, in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
 > **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses.
 
@@ -54,7 +54,8 @@ A reload returns to the same step, and the password is kept until the browser ta
 │       ├── n8n/        # typed client for N8N, phone numbers, and the mock
 │       ├── show/       # the Show: steps, screens, photos, and what a reload keeps
 │       ├── pages/      # index.astro (voting), show.astro (presentation), 404.astro
-│       └── styles/     # global.css: the black and gold role tokens
+│       ├── styles/     # global.css: the black and gold role tokens
+│       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)
 ├── cloudflare.config.ts  # how Cloudflare serves the site
 ├── docs/
 │   ├── adr/            # architecture decisions
