@@ -66,30 +66,48 @@ const stepTitle = 'text-4xl outline-none sm:text-5xl';
         <p class="mt-4 text-lg wrap-anywhere text-ink-muted">Olá, <span data-guest-name class="text-ink"></span>!</p>
         <button type="button" data-action="change-number" class="min-h-11 cursor-pointer text-primary underline underline-offset-4">Mudar o número</button>
       </header>
+      <p data-progress role="status" class="sticky top-0 z-10 -mx-5 mt-4 border-b border-hairline bg-surface px-5 py-3 text-center text-lg font-bold text-primary empty:hidden"></p>
       <div data-contests class="mt-8 flex flex-col gap-12"></div>
     </section>
   </main>
 
+  <dialog data-ballot aria-labelledby="ballot-title" aria-describedby="ballot-text" class="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-primary bg-surface-alt p-6 text-center text-ink backdrop:bg-surface/85">
+    <p data-ballot-contest class="wrap-anywhere text-ink-muted"></p>
+    {/* The title takes the focus, so that Enter does not confirm by accident. */}
+    <h2 data-ballot-title id="ballot-title" tabindex="-1" autofocus class="mt-2 text-3xl wrap-anywhere text-primary outline-none"></h2>
+    <p data-ballot-text id="ballot-text" role="status" class="mt-4 text-lg"></p>
+    <div class="mt-8 flex flex-col gap-4">
+      <button type="button" data-ballot-send data-action="send-vote" class:list={[primaryButton, 'aria-disabled:cursor-default aria-disabled:opacity-70']}></button>
+      <button type="button" data-ballot-reload data-action="retry" class={primaryButton}>Recarregar a votação</button>
+      <button type="button" data-ballot-cancel data-action="cancel-vote" class={secondaryButton}></button>
+    </div>
+  </dialog>
+
   <template data-contest>
     <section>
-      <h2 data-contest-title class="border-b border-hairline pb-3 text-3xl wrap-anywhere text-primary"></h2>
+      <h2 data-contest-title tabindex="-1" class="scroll-mt-20 outline-none border-b border-hairline pb-3 text-3xl wrap-anywhere text-primary"></h2>
       <p data-contest-voted class="mt-3 text-ink-muted">Você já votou nesta categoria.</p>
+      <p data-contest-earlier class="mt-3">Você já tinha votado nesta categoria, talvez em outro aparelho. Vale o primeiro voto, e o novo não foi registrado.</p>
       {/* role: Safari does not announce a list without bullets as a list. */}
       <ul data-nominees role="list" class="mt-4 grid grid-cols-2 gap-3"></ul>
     </section>
   </template>
 
   <template data-nominee>
-    <li class="overflow-hidden rounded-lg border-2 border-transparent bg-surface-alt data-chosen:border-primary">
+    <li class="relative flex flex-col overflow-hidden rounded-lg border-2 border-transparent bg-surface-alt data-chosen:border-primary">
       <div class="relative aspect-square">
         <span data-nominee-initial aria-hidden="true" class="absolute inset-0 flex items-center justify-center font-heading text-6xl text-primary"></span>
         {/* alt is empty because the name is right below. */}
         <img data-nominee-photo alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover" />
       </div>
-      <div class="p-3">
+      <div class="flex flex-1 flex-col p-3">
         <h3 data-nominee-name class="text-xl wrap-anywhere"></h3>
         <p data-nominee-text class="mt-1 wrap-anywhere text-ink-muted"></p>
         <p data-nominee-choice class="mt-2 font-bold text-primary"><span aria-hidden="true">✓ </span>Seu voto</p>
+        <div class="mt-auto pt-3">
+          {/* Its ::after covers the card, so a tap anywhere on it counts. */}
+          <button type="button" data-nominee-vote class="min-h-11 w-full cursor-pointer rounded-lg border border-primary px-3 font-bold text-primary after:absolute after:inset-0 after:content-['']">Votar</button>
+        </div>
       </div>
     </li>
   </template>
