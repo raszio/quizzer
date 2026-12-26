@@ -37,3 +37,7 @@ test('each page says what it is for', () => {
   assert.ok(/<title>Votação \| GG Awards 2026<\/title>/.test(pages.get('index.html') ?? ''), 'index.html');
   assert.ok(/<title>Apresentação \| GG Awards 2026<\/title>/.test(pages.get('show.html') ?? ''), 'show.html');
 });
+
+test('the page for unknown addresses leads to the voting', () => {
+  assert.match(pages.get('404.html') ?? '', /<a [^>]*href="\/"/);
+});
