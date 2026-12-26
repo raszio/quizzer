@@ -1,196 +1,114 @@
-# Astro Starter
+# GG Awards
 
-Starting template for client websites, built with [Astro](https://astro.build) and Tailwind CSS v4. It comes with a CMS ([Sveltia](https://sveltiacms.app)), a blog, a Central de ajuda (help center), Políticas, site search, a contact form, SEO and structured data, a cookie banner, and optional English.
+The site of GG Awards 2026, a live awards night for about 30 friends on New Year's Eve. It has two pages, both in Brazilian Portuguese:
 
-Start a client site with **Use this template** on GitHub, then follow the [setup checklist](#setup-checklist). Domain terms (Page copy, Dados da empresa, asset bucket, Locale…) are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind the code are in [docs/adr/](docs/adr/).
+- `/`: guests vote on their phones.
+- `/show`: the host runs the show on a projector and reveals the results.
 
-## Setup checklist
+It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Netlify at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
-The template builds as it is, with placeholder values. Until each one is replaced, `npm run build` prints a `[placeholders]` warning for it.
+On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
-1. **`astro/site.config.ts`** (see [ADR 0012](docs/adr/0012-one-site-config-per-client.md)):
-   - `url`: the site's address, e.g. `https://acme.com.br`. It also names the site's folder in the asset bucket (`acme.com.br/assets/`).
-   - `repo`: the GitHub repository, as `owner/name`, that the CMS saves to.
-   - `contactForm`: the form endpoint, e.g. a [Basin](https://usebasin.com) form. Leave it empty for no form. In the form service, set the redirect after submission to `/sent/`.
-   - `bucketAccessKeyId`: see [Image uploads](#image-uploads-aws).
-   - `locales`: leave `['pt']`, or see [Languages](#languages).
-2. **Dados da empresa** in `astro/src/data/site.json`: name, legal name, CPF / CNPJ, email, WhatsApp (empty hides every WhatsApp button), phones, address, social networks and hours. These can also be edited later in the CMS.
-3. **Brand**:
-   - Colors and fonts: the role tokens in `astro/src/styles/global.css` (see [ADR 0002](docs/adr/0002-brand-tokens-in-site-css.md)).
-   - Logo and favicon: upload `brand/logo.svg`, `brand/logo.png`, `brand/favicon.svg` and `brand/favicon-padding.png` to the site's bucket folder, and register them in `astro/src/data/images.json` (see [Images](#images)). Until the logo is registered, the header and footer show the company name as text.
-   - Default share image (optional): `brand/share.png`.
-4. **Page copy** in `astro/src/content/pages/pt/`: home, services, contact and the thank-you page (`sent`). It can also be written in the CMS.
-5. **Política de privacidade**: `astro/src/content/policies/pt/privacy.mdx` is a generic LGPD template. Get it reviewed by legal counsel, fit it to what the company actually does with data, and delete its notice.
-6. **CMS**:
-   - Allow the new site's domain in the `sveltia-cms-auth` Worker (`ALLOWED_DOMAINS`).
-   - The organization that owns the repo must approve the GitHub OAuth app.
-   - Set up image uploads (below).
-7. **Netlify**: create the site from the repo. Build command `npm run build`, publish directory `astro/dist`.
-8. **Old site** (if there is one): add its old URLs to `redirects` in `astro/astro.config.mjs`.
-9. Rename the `name` in the root `package.json` and edit this README for the client.
+> **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses. One exception: the owner's first name in the site's text "fale com o Davi", which tells guests whom to ask.
+
+## Commands
+
+You need Node.js 22.19 or newer. Run these from the repo root:
+
+| Command                  | Action                                                   |
+| :----------------------- | :------------------------------------------------------- |
+| `npm install`            | Install dependencies                                     |
+| `npm run dev`            | Start the dev server at `localhost:4321`                 |
+| `npm run mock`           | Start a local stand-in for N8N at `localhost:5678`       |
+| `npm run build`          | Build the site to `astro/dist/`                          |
+| `npm run preview`        | Preview the build locally                                |
+| `npm run lint`           | Lint the code with ESLint                                |
+| `npm run check -w astro` | Typecheck                                                |
+| `npm test -w astro`      | Run the tests (`src/**/*.test.ts`); one builds the site |
+
+CI runs lint, typecheck, tests and the build on every push to `main` and every pull request.
+
+## N8N
+
+[docs/n8n-contract.md](docs/n8n-contract.md) describes the four webhooks the site calls and how to build them in N8N. `npm run mock` follows the same contract with invented data, and can also [fail or answer slowly](docs/n8n-contract.md#the-local-mock).
+
+The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it is built. To develop against the mock, copy `astro/.env.example` to `astro/.env`. The published site gets it from a variable in Netlify (see [Deployment](#deployment)), never from this repository. Without it the site still builds on your computer and in CI, but cannot reach N8N. On Netlify the build fails.
+
+## Running the Show
+
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes and the closing time. If photos fail to load, the Show says how many and offers to try again. A nominee without a photo appears with the initial of the name. Keep the photos small ([Photos](docs/n8n-contract.md#photos)), or loading takes long.
+
+- Right arrow, space, Page Down or a click: next step.
+- Left arrow or Page Up: previous step.
+
+A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
+
+Moving on from a contest's nominees counts its votes and starts the reveal. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
+
+The Show reads the votes every minute and keeps the last good copy in the browser. The nominees screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the nominees stay on the screen; move on again to retry.
+
+A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of guests who have voted, or the result on the screen, comes from the votes as they were at that time.
+
+The QR code disappears when voting ends. N8N decides when that is, not the clock of the computer ([Closing time](docs/n8n-contract.md#closing-time-and-time-zone)).
+
+If the browser blocks or runs out of storage, the Show still works, but a reload loses the password, the step and the results. Do not use a private window.
+
+**After a rehearsal, clear the results**, or the show will repeat them. This also removes the copy of the votes. When the browser has stored results, the opening screen says so at the bottom, with a button to clear them. To return to the opening screen, open `/show` in a new tab.
 
 ## Structure
 
 ```text
 /
-├── astro/                     # Astro project (npm workspace)
-│   ├── site.config.ts         # what changes per client site: URL, Locales, CMS repo, form, bucket key
-│   ├── integrations/          # locale-parity, seo-output, placeholders, admin-index
-│   ├── public/admin/          # Sveltia CMS page (its config.yml is generated)
+├── astro/              # Astro project (npm workspace)
+│   ├── public/         # favicon
 │   └── src/
-│       ├── cms/           # config.yml (CMS config template), generate.ts (fills it from site.config.ts)
-│       ├── components/    # Section, Faq, Icon, LanguageSwitcher, ...; docs/ for help center pages, blog/ for post cards
-│       ├── content/docs/  # help center pages (MDX), content/docs/<locale>/<section>/<slug>.mdx
-│       ├── content/blog/  # Artigos (MDX), content/blog/<locale>/<slug>.mdx
-│       ├── content/policies/ # Políticas (MDX), content/policies/<locale>/<slug>.mdx
-│       ├── content/pages/ # Page copy of the marketing pages (JSON), content/pages/<locale>/<page>.json
-│       ├── data/          # site.json + site.ts (Dados da empresa), scripts.json (Scripts and cookie banner), docs-sections.json + docs.ts (Seções), images.json (image registry)
-│       ├── i18n/          # locales.ts (Locales and their URLs), ui.ts (interface text), parity.ts (translation check)
-│       ├── layouts/
-│       ├── lib/
-│       ├── pages/         # default-Locale pages (unprefixed); pages/[locale]/ builds every other Locale
-│       ├── views/         # page bodies shared by every Locale
-│       └── styles/        # global.css: brand tokens
+│       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
+│       ├── n8n/        # typed client for N8N, phone numbers, the closing time, and the mock
+│       ├── show/       # the Show: moving through the steps (run.ts), screens, photos, and counting votes
+│       ├── pages/      # index.astro (voting), show.astro (the Show), 404.astro
+│       ├── styles/     # global.css: the black and gold role tokens
+│       ├── testing/    # helpers for the tests
+│       ├── storage.ts  # what the browser keeps, with a copy in memory when it cannot
+│       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)
+├── netlify.toml        # how Netlify builds and serves the site
 ├── docs/
-│   ├── adr/               # architecture decisions
-│   └── cms/               # IAM policy and CORS rule for CMS image uploads
-└── package.json
+│   ├── adr/            # architecture decisions
+│   └── n8n-contract.md # the N8N tables and webhooks
+└── GLOSSARY.md         # the project's terms
 ```
 
-## Commands
+## Deployment
 
-Run from the repo root:
+[Netlify](https://www.netlify.com) hosts the site ([ADR 0014](docs/adr/0014-netlify-hosts-the-site.md)), in the project `davi-gg-awards` of the team `raszio`. Once the repository is linked, Netlify builds and publishes every push to `main`. It does not wait for the CI workflow, so a push that fails CI is still published if it builds. A build that fails publishes nothing, and the previous version stays online.
 
-| Command                  | Action                                     |
-| :----------------------- | :----------------------------------------- |
-| `npm install`            | Install dependencies                       |
-| `npm run dev`            | Start dev server at `localhost:4321`       |
-| `npm run build`          | Build the production site to `astro/dist/` |
-| `npm run preview`        | Preview the build locally                  |
-| `npm run lint`           | Lint the code with ESLint (not content)    |
-| `npm run check -w astro` | Typecheck                                  |
-| `npm test -w astro`      | Unit tests (`src/**/*.test.ts`)            |
-| `npm run perf:sitespeed` | sitespeed.io crawl of the live site        |
-| `npm run perf:unlighthouse` | Lighthouse on every page of the live site |
+[`netlify.toml`](netlify.toml) sets the build command, the published folder and the Node.js version, and wins over the same settings in the Netlify UI. The N8N address is not in the repository: it is the variable `PUBLIC_N8N_BASE_URL` in Netlify.
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every push to `main` and every pull request. It reports on the commit but blocks nothing, so CMS saves still go through (see [ADR 0011](docs/adr/0011-eslint-and-ci-that-reports.md)).
+### Connect Netlify (once, by the owner)
 
-## Brand
+You need access to the `raszio` team on Netlify, admin access to this repository on GitHub, and the Cloudflare account that holds the `davi.dev.br` zone. `netlify.toml` must already be on `main`.
 
-Components use role tokens only (`bg-primary`, `text-ink`, `text-action`, `border-hairline`, `bg-surface-alt`), defined once in `astro/src/styles/global.css`. To apply a client's brand, change the values there; never write raw colors in components. Keep text roles at WCAG AA contrast (4.5:1) on the surfaces they sit on.
+1. **Check the N8N address.** In the project `davi-gg-awards`, open the environment variables. `PUBLIC_N8N_BASE_URL` must hold the real address up to and including `/webhook`, such as `https://n8n.example.com/webhook`, in every deploy context: without it a build fails. Leave **Contains secret values** off: the address is written into the pages, so Netlify's secret scanning would fail the build.
+2. **Link the repository.** Under **Project configuration** > **Developer settings** > **Continuous deployment**, link the GitHub repository `raszio/quizzer`, with `main` as the production branch. If GitHub asks, give Netlify access to this repository only. Leave the base and package directories empty; the other build settings come from `netlify.toml`.
+3. **Check the first deploy.** If linking did not start one, trigger it from the project's **Deploys** page. Then open `https://davi-gg-awards.netlify.app/` and `/show`. The pages load there, but N8N refuses their requests, because it only allows the final domain ([CORS](docs/n8n-contract.md#cors)).
+4. **Add the domain.** In the project's domain settings, add the custom domain `awards.davi.dev.br`. Keep the DNS at Cloudflare: do not move the zone to Netlify DNS.
+5. **Create the DNS record.** In Cloudflare, in the DNS records of `davi.dev.br`, add:
 
-Icons come from [Lucide](https://lucide.dev/icons), Simple Icons and [flag-icons](https://flagicons.lipis.dev) through `<Icon name="lucide:server" />`, inlined at build time; an unknown name fails the build.
+   | Type | Name | Target | Proxy status |
+   | :-- | :-- | :-- | :-- |
+   | CNAME | `awards` | `davi-gg-awards.netlify.app` | **DNS only** (grey cloud) |
 
-## Content
+6. **Check the site.** Open `https://awards.davi.dev.br/` and `https://awards.davi.dev.br/show`. Netlify creates the certificate once it sees the DNS record, which can take a while.
 
-### Languages
+Pull requests may also get a Deploy Preview. It shows the pages, but cannot reach N8N, for the same reason as in step 3.
 
-The site is built in the Locales listed in `locales` in `astro/site.config.ts`. The first one is the default, with unprefixed URLs, and every other Locale lives under `/<locale>/`. The template starts in Brazilian Portuguese only (`['pt']`).
+### Change the N8N address
 
-To add English, set `locales: ['pt', 'en']` and run `npm run build`. The English pages come from `astro/src/pages/[locale]/`, the UI strings and the placeholder Page copy (`content/pages/en/`) are already translated, and the Language switcher and hreflang links turn on. The build then fails until every page exists in every Locale (see [ADR 0004](docs/adr/0004-full-locale-parity-enforced-at-build.md)); out of the box, that means writing `content/policies/en/privacy.mdx`. The Dados da empresa, the cookie banner text and the Seções already hold `en` values.
+Edit `PUBLIC_N8N_BASE_URL` in Netlify, then trigger a new deploy. The address is written into the pages during the build, so the change has no effect until then. Anyone who opens the site can read it: it is kept out of the repository, but it is not a secret.
 
-- **Interface text** of shared layouts and components (header, footer, Busca, help center chrome) is in `astro/src/i18n/ui.ts`, typed so every Locale has every key.
-- **Marketing pages** (home, services, contact, sent) have one layout in `astro/src/views/` and their Page copy in one JSON file per Locale, edited in the CMS (see [ADR 0007](docs/adr/0007-page-copy-out-of-astro-files.md)). Its shape is in `astro/src/content/page-copy.ts`.
-- **Content** (MDX) has a folder per Locale. Help center pages and policies keep the same path in every Locale; Artigos have their own slug per Locale.
-- Components read the Locale from the URL with `localeOf(Astro.url.pathname)` and build links with `localized('/docs/', locale)`.
-- Translated policies show a notice that the default Locale's version governs.
+### Check the hosting locally
 
-### Optional sections
+In a normal clone, not a git worktree, `PUBLIC_N8N_BASE_URL=http://localhost:5678/webhook npx netlify-cli serve --offline` builds the site and serves it as Netlify does, without a login. `/` and `/show` must load, and an unknown address must answer 404 with the site's own page.
 
-The blog and the Central de ajuda start empty. Their links stay out of the header and footer until the first Artigo or Página de ajuda exists, and their index pages show a short empty-state message.
+## Style
 
-### Help center
-
-Pages live in `astro/src/content/docs/<locale>/<section>/<slug>.mdx` and are served at `/docs/<section>/<slug>/`. Sections and their sidebar groups, with their labels per Locale, are declared in `astro/src/data/docs-sections.json` (editable in the CMS); a file in an unknown section or group fails the build. Frontmatter:
-
-```yaml
-title: Como acessar sua conta
-description: One sentence, shown under the title and in listings.
-group: first-steps   # optional, the id of one of the section's groups
-order: 1             # position inside the group
-```
-
-These components are available in every page without imports: `<Callout type="tip|info|warning" title?>`, `<Screenshot name="docs/..." caption?>` and `<YouTube id title>`. To use data in the text, import it at the top of the MDX file, as the Política de privacidade does with `data/site.ts`.
-
-### Blog
-
-Artigos live in `astro/src/content/blog/<locale>/<slug>.mdx` and are served at `/blog/<slug>/`. The file name is the slug, in the Artigo's language, so renaming a file breaks its URL. Frontmatter:
-
-```yaml
-title: Como escolher um domínio
-description: One sentence, shown under the title, in listings and in the feed.
-date: '2026-11-02'
-author: Maria Silva  # optional, defaults to the company name
-category: guides     # one of the category ids in content.config.ts (labels in i18n/ui.ts)
-cover: blog/como-escolher-um-dominio/cover.webp   # image name or bucket URL; decorative, no alt
-draft: true          # optional, hides the Artigo
-translationOf: como-escolher-um-dominio  # slug of the default-Locale Artigo: its own slug there, the original's in other Locales
-```
-
-`<Callout>`, `<Screenshot>` and `<YouTube>` work in Artigos without imports. The feed is at `/feed.xml` (and `/<locale>/feed.xml`). An author's profiles for structured data go in `astro/src/data/authors.ts`.
-
-### Search
-
-Busca (header icon, Ctrl+K / ⌘K, `/search?q=`) covers help center pages and sections, Artigos, Políticas and the services page. New MDX files are indexed automatically, one entry per H2/H3 heading. Each Locale has its own index, built at `/search-index.json`, and searched in the browser with MiniSearch (see [ADR 0003](docs/adr/0003-client-side-search-with-minisearch.md)).
-
-### Contact form
-
-The contact form posts to `contactForm` in `astro/site.config.ts`, with a hidden `language` field. Without JavaScript, the form service redirects to `/sent/`; with it, the page submits in place.
-
-## CMS
-
-Editors change content in [Sveltia CMS](https://sveltiacms.app) at `/admin/` (see [ADR 0005](docs/adr/0005-sveltia-cms-commits-to-main.md)). It edits the files in this repo through GitHub: every save is a commit to `main`, which Netlify deploys. A save that breaks the build leaves the last good deploy online, so check the Netlify deploy after saving. Bodies are edited as raw MDX: components such as `<Callout>` show as text.
-
-The CMS config is generated: `astro/src/cms/config.yml` is the template, and `/admin/config.yml` is served with the repo, the site URL, the bucket settings and the Locales filled in from `site.config.ts`. `src/cms/config.test.ts` checks the generated config against the content, so run `npm test -w astro` after changing either.
-
-Sign-in goes through the shared `sveltia-cms-auth` Cloudflare Worker (`shared.cmsAuthUrl` in `site.config.ts`), which holds the GitHub OAuth app's client ID and secret. An Editor needs a GitHub account with write access to the repo. To edit locally, run `npm run dev`, open `http://localhost:4321/admin/` and pick "Work with Local Repository".
-
-### Image uploads (AWS)
-
-Uploads go from the Editor's browser straight to the shared asset bucket, into the site's own folder (see [ADR 0006](docs/adr/0006-cms-uploads-straight-to-asset-bucket.md)). Set up once per site:
-
-1. In IAM, create a user for this site only (e.g. `cms-acme-com-br`) with no console access. Attach [`docs/cms/iam-policy.json`](docs/cms/iam-policy.json) as an inline policy, with `DOMAIN` replaced by the site's domain (as in `site.config.ts`, without `www.`). The user can then list, read and upload under `<domain>/assets/img/` and nothing else: no deletes, no other site's folder.
-2. Create an access key for that user (use case: application running outside AWS).
-3. **Access key ID**: put it in `bucketAccessKeyId` in `astro/site.config.ts`. It is public and safe to commit.
-4. **Secret access key**: never commit it and never put it in Netlify. Give it to each Editor privately; the CMS asks for it on the first upload and keeps it in that browser only. To revoke access, deactivate the key and create a new one.
-5. Add [`docs/cms/s3-cors-rule.json`](docs/cms/s3-cors-rule.json), with `DOMAIN` replaced, to the bucket's CORS configuration (S3 console, bucket, Permissions, CORS). **Add it next to the existing rules**: the bucket is shared, and saving only this rule, or running `aws s3api put-bucket-cors` with it alone, replaces the other sites' rules.
-
-The CMS shows every image of the site's folder, so an Editor can reuse one. It uploads new images straight into `img/`, names files in lowercase with a random suffix (`foto-1a2b3c4d.png`) so an upload never replaces a master, and stores the image's bucket URL. Images placed in an entry carry their own description: body images are Markdown (`![description](url)`), and `npm run check:images` fails the build on one without a description or outside the site's folder. Covers are decorative and have none.
-
-## Images
-
-Images are not stored in this repo (see [ADR 0001](docs/adr/0001-image-masters-in-shared-asset-bucket.md)). Masters live in the site's folder of the asset bucket and Astro builds optimized derivatives from them.
-
-Editors add images through the CMS (see above). To add one by hand:
-
-1. Pick its folder by purpose and name it in lowercase kebab-case ASCII (no spaces, accents, underscores or size suffixes):
-
-   ```text
-   <domain>/assets/
-     img/brand/<name>.<ext>          logo, favicon, default share image
-     img/shared/<name>.<ext>         used on several pages
-     img/pages/<page>/<name>.<ext>   used on one page only
-     img/blog/<slug>/<name>.<ext>    Artigo images
-     img/docs/<section>-<slug>/<name>.<ext>  help center screenshots
-     img/<name>-<suffix>.<ext>       uploaded through the CMS
-     files/<topic>/.../<name>.<ext>  downloads (pdf, xlsx, ...)
-   ```
-
-   Image formats: `avif`, `jpg`, `png`, `svg`, `webp`. Upload the largest, highest quality version you have. **The bucket does not allow deletes**, so get the name right before uploading.
-2. Copy the file into the mounted bucket folder (`ASSETS_BUCKET_DIR`, see `astro/.env.example`).
-3. If no entry owns it (brand, shared or page images, `<Screenshot>`), register it in `astro/src/data/images.json` with alt text in every Locale of the site (`""` for decorative images):
-
-   ```json
-   { "images": { "brand/logo.svg": { "alt": { "pt": "Acme", "en": "Acme" } } } }
-   ```
-
-   An image placed in an entry as a cover or a Markdown image is not registered.
-4. Use it by image name:
-
-   ```astro
-   <RemoteImage name="shared/equipe.webp" width={640} />
-   ```
-
-   `width` is the largest width the image is displayed at (its container's max width); derivatives are generated up to 2x that. Use `layout="full-width"` for edge-to-edge images, `sizes` for grid columns, and `priority` on the one above-the-fold image of a page.
-
-`npm run check:images` runs before every build. It fails when a registered image is missing from the bucket or breaks the naming rules, and, when `ASSETS_BUCKET_DIR` is set, when any file in the site's folder breaks them. It also lists images that are neither registered nor placed in an entry.
+Use role tokens only (`bg-surface`, `text-ink`, `text-primary`, `border-hairline`), defined in `astro/src/styles/global.css`; never write raw colors in pages or components. The tests check that text roles stay readable on the surfaces ([ADR 0002](docs/adr/0002-brand-tokens-in-site-css.md)).

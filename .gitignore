@@ -7,8 +7,9 @@ dist/
 
 # Astro
 .astro/
-.unlighthouse/
-sitespeed-result/
+
+# Netlify CLI output and local state
+.netlify/
 temp/
 
 optional-path-to-log-file

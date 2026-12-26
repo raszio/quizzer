@@ -1,8 +1,0 @@
----
-import DocsSection from '../../../../views/DocsSection.astro';
-import { sectionPaths } from '../../../../data/docs';
-import { eachPrefixedLocale } from '../../../../i18n/locales';
-
-export const getStaticPaths = () => eachPrefixedLocale(sectionPaths);
----
-<DocsSection {...Astro.props} />

@@ -1,5 +1,5 @@
 {
-  "name": "astro-starter",
+  "name": "gg-awards",
   "version": "1.0.0",
   "private": true,
   "workspaces": [
@@ -9,9 +9,8 @@
     "dev": "npm run dev -w astro",
     "build": "npm run build -w astro",
     "preview": "npm run preview -w astro",
-    "lint": "eslint .",
-    "perf:sitespeed": "npx sitespeed.io $(node astro/scripts/site-url.ts) -b chrome --crawler.depth 3 --crawler.maxPages 200",
-    "perf:unlighthouse": "npx unlighthouse --site $(node astro/scripts/site-url.ts)"
+    "mock": "npm run mock -w astro --",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

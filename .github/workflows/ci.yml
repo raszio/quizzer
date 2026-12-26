@@ -1,7 +1,5 @@
-# Lint, typecheck and test every push to main and every pull request.
-# The build itself runs on Netlify, which reports its own status.
-# Reports only: main has no required checks, so CMS saves still go through
-# (docs/adr/0011-eslint-and-ci-that-reports.md).
+# Lint, typecheck, test and build on every push to main and every pull request
+# (docs/adr/0011-eslint-and-ci.md).
 name: CI
 
 on:
@@ -30,3 +28,4 @@ jobs:
       - run: npm run lint
       - run: npm run check -w astro
       - run: npm test -w astro
+      - run: npm run build

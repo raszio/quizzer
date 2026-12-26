@@ -1,81 +1,53 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 
-/* ==========================================================================
-   BRAND TOKENS (Tailwind v4)
-   ==========================================================================
-   Role tokens: what pages and components use (bg-primary, text-ink,
-   border-hairline, ...). They name a purpose, never a color, so a client's
-   brand is applied by changing the values below and nothing else.
-   The template ships a neutral blue and slate; keep text roles at WCAG AA
-   contrast (4.5:1) on the surfaces they sit on. */
+/* Role tokens: what pages and components use (bg-surface, text-ink,
+   border-hairline, ...). They name a purpose, never a color
+   (docs/adr/0002-brand-tokens-in-site-css.md). The look is a black and gold
+   gala; contrast.test.ts keeps every text role readable on every surface. */
 
 @theme {
-  /* Brand: buttons, the CTA band, icon chips */
-  --color-primary: #1E40AF;
-  --color-primary-hover: #1E3A8A;
-  --color-primary-active: #172554;
-  --color-primary-subtle: #EFF6FF;
+  /* Gold: titles, buttons, ornaments, focus rings */
+  --color-primary: #D4AF37;
+  --color-primary-hover: #E6C65C;
+  /* Text on a gold fill */
+  --color-on-primary: #14110A;
 
-  /* Links, focus rings, active nav items */
-  --color-action: #1D4ED8;
-  --color-action-pressed: #1E40AF;
+  /* Backgrounds: alt is for cards and panels */
+  --color-surface: #0B0A08;
+  --color-surface-alt: #1A1710;
 
-  /* Illustrations and decorative accents; never text */
-  --color-graphic: #60A5FA;
-
-  /* Backgrounds: alt is the tinted band (footer, alternate sections) */
-  --color-surface: #FFFFFF;
-  --color-surface-alt: #F8FAFC;
-  --color-surface-alt-strong: #F1F5F9;
-
-  /* Dividers and borders */
-  --color-hairline: #E2E8F0;
-  --color-hairline-alt: #E2E8F0;
+  /* Decorative dividers; too faint to be the only edge of a control */
+  --color-hairline: #3A3220;
 
   /* Text */
-  --color-ink: #1E293B;
-  --color-ink-secondary: #475569;
-  --color-ink-muted: #64748B;
+  --color-ink: #F5EFE0;
+  --color-ink-muted: #B8AD94;
+  --color-danger: #FF8A80;
 
-  /* Status */
-  --color-success: #059669;
-  --color-warning: #D97706;
-  --color-danger: #DC2626;
-  --color-info: #0284C7;
-
-  /* Each device's own UI font, so there is nothing to download. */
+  /* Fonts already on the device, so there is nothing to download. */
   --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-heading: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
 }
 
-/* Content column shared by header, sections and footer */
-@utility page-width {
-  width: 100%;
-  max-width: 72rem;
-  margin-inline: auto;
-  padding-inline: 1.5rem;
+/* The gold button of the main action. Add its size where it is used. */
+@utility primary-button {
+  @apply cursor-pointer rounded-lg bg-primary px-6 py-3 font-bold text-on-primary hover:bg-primary-hover;
 }
-
-/* ==========================================================================
-   GLOBAL STYLES
-   ========================================================================== */
 
 @layer base {
   html {
-    scroll-padding-top: 5rem;
+    color-scheme: dark;
   }
 
   body {
-    @apply font-body text-ink bg-surface antialiased selection:bg-primary selection:text-white;
+    @apply font-body text-ink bg-surface antialiased selection:bg-primary selection:text-on-primary;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-heading font-bold tracking-[-0.02em] text-balance;
+  h1, h2, h3 {
+    @apply font-heading font-bold text-balance;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-action;
+    @apply outline-2 outline-offset-2 outline-primary;
   }
 }
