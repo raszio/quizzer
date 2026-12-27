@@ -1,7 +1,7 @@
 // Moves the Show through its steps, without the DOM: main.ts draws them and
 // reports what the Host does.
 import type { Contest, HostError, ShowData } from '../n8n/client.ts';
-import { countGuests, countPlaces } from './places.ts';
+import { countGuests, countOutcome } from './count.ts';
 import type { resultStore } from './results.ts';
 import type { SessionStore } from './session.ts';
 import { buildSteps, resumeAt, stepFrom, type Direction, type Step } from './steps.ts';
@@ -45,7 +45,7 @@ export function runShow({ data, copy, results, session, onStep, onNotice }: RunO
       return false;
     }
     const { votes: rows, staleSince } = votes.data;
-    results.keep(contest.id, { places: countPlaces(contest, rows), staleSince });
+    results.keep(contest.id, { ...countOutcome(contest, rows), staleSince });
     return true;
   }
 
@@ -54,7 +54,7 @@ export function runShow({ data, copy, results, session, onStep, onNotice }: RunO
     step: () => current,
 
     votes(): VotesOnScreen {
-      if (current.kind === 'nominees') {
+      if (current.kind === 'title') {
         const latest = copy.latest();
         if (!latest) return {};
         const count = countGuests(current.contest, latest.votes);
@@ -62,17 +62,17 @@ export function runShow({ data, copy, results, session, onStep, onNotice }: RunO
         const voted = { count, guests: Math.max(count, data.guestCount) };
         return { voted, staleSince: copy.isFresh() ? undefined : latest.readAt };
       }
-      if (current.kind === 'place' || current.kind === 'no-votes') {
+      if (current.kind === 'nominees' || current.kind === 'winner' || current.kind === 'no-votes') {
         // A result does not change, so neither does its mark.
         return { staleSince: results.load()[current.contest.id]?.staleSince };
       }
       return {};
     },
 
-    /** Leaving the Nominees for the first time starts the Contest's Reveal. Does nothing while the Votes are counted. */
+    /** Moving on from a Contest's title for the first time starts the Contest's Reveal. Does nothing while the Votes are counted. */
     async move(direction: Direction): Promise<void> {
       if (counting) return;
-      if (direction === 1 && current.kind === 'nominees' && !results.load()[current.contest.id]) {
+      if (direction === 1 && current.kind === 'title' && !results.load()[current.contest.id]) {
         if (!await startReveal(current.contest)) return;
       }
       const next = stepFrom(steps(), current.id, direction);

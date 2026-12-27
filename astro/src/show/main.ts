@@ -165,7 +165,7 @@ async function present(data: ShowData, clockOffset: number, password: string) {
     void run.move(direction);
   });
   stage.addEventListener('click', () => void run.move(1));
-  // Voting can close while the Nominees are on the screen.
+  // Voting can close while a Contest's title is on the screen.
   setInterval(() => {
     void closing.check();
     update();

@@ -1,7 +1,7 @@
 // Draws the Show's screens from the <template> elements in pages/show.astro.
 // Everything from N8N goes in as text, never as HTML.
 import { encode } from 'uqr';
-import type { Nominee, ShowData } from '../n8n/client.ts';
+import type { Contest, Nominee, ShowData } from '../n8n/client.ts';
 import { initialOf } from '../text.ts';
 import type { Step } from './steps.ts';
 
@@ -45,6 +45,8 @@ function drawNominees(list: HTMLElement, nominees: Nominee[], photos: ScreenCont
   }));
 }
 
+const chosen = (contest: Contest, ids: string[]) => contest.nominees.filter(({ id }) => ids.includes(id));
+
 function drawQrCode(svg: HTMLElement, url: string) {
   // Phones need the empty border of 4 modules to find the code.
   const { size, data } = encode(url, { border: 4 });
@@ -63,21 +65,21 @@ export function drawScreen(step: Step, { data, photos, votingUrl }: ScreenContex
     case 'title':
       slot(screen, 'number').textContent = `Categoria ${data.contests.indexOf(step.contest) + 1} de ${data.contests.length}`;
       slot(screen, 'contest').textContent = step.contest.title;
+      slot(screen, 'subtitle').textContent = step.contest.subtitle;
+      slot(screen, 'subtitle').hidden = !step.contest.subtitle;
       slot(screen, 'description').textContent = step.contest.description;
       slot(screen, 'description').hidden = !step.contest.description;
+      drawQrCode(slot(screen, 'qr'), votingUrl);
       break;
     case 'nominees':
       slot(screen, 'contest').textContent = step.contest.title;
-      drawNominees(slot(screen, 'nominees'), step.contest.nominees, photos);
-      drawQrCode(slot(screen, 'qr'), votingUrl);
+      drawNominees(slot(screen, 'nominees'), chosen(step.contest, step.result.finalistIds), photos);
       break;
-    case 'place': {
-      const { place, votes, nomineeIds } = step.result;
-      screen.dataset.place = String(place);
+    case 'winner': {
+      const { votes, winnerIds } = step.result;
       slot(screen, 'contest').textContent = step.contest.title;
-      slot(screen, 'place').textContent = `${place}º lugar`;
-      slot(screen, 'votes').textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}${nomineeIds.length > 1 ? ' cada' : ''}`;
-      drawNominees(slot(screen, 'nominees'), step.contest.nominees.filter(({ id }) => nomineeIds.includes(id)), photos);
+      slot(screen, 'votes').textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}${winnerIds.length > 1 ? ' cada' : ''}`;
+      drawNominees(slot(screen, 'nominees'), chosen(step.contest, winnerIds), photos);
       break;
     }
     case 'no-votes':

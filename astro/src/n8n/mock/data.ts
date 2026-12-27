@@ -5,7 +5,7 @@ type Row<T> = T & { id: number };
 
 export interface Tables {
   events: Row<{ event_id: string; title: string; active: boolean; closes_at: string; show_password: string }>[];
-  contests: Row<{ contest_id: string; event_id: string; title: string; description: string; position: number }>[];
+  contests: Row<{ contest_id: string; event_id: string; title: string; subtitle: string; description: string; position: number }>[];
   nominees: Row<{ nominee_id: string; contest_id: string; name: string; photo_url: string; text: string; position: number }>[];
   guests: Row<{ guest_id: string; event_id: string; first_name: string; phone: string }>[];
   votes: Row<{ event_id: string; contest_id: string; nominee_id: string; guest_id: string; voted_at: string }>[];
@@ -26,9 +26,9 @@ export function exampleTables(): Tables {
       { event_id: 'exemplo-fechado', title: 'Evento Encerrado', active: false, closes_at: CLOSED, show_password: PASSWORD },
     ]),
     contests: numbered([
-      { contest_id: 'exemplo-risada', event_id: 'exemplo', title: 'Melhor Risada', description: 'Contagia a sala inteira', position: 1 },
-      { contest_id: 'exemplo-atraso', event_id: 'exemplo', title: 'Maior Atraso', description: '', position: 2 },
-      { contest_id: 'fechado-foto', event_id: 'exemplo-fechado', title: 'Melhor Foto', description: '', position: 1 },
+      { contest_id: 'exemplo-risada', event_id: 'exemplo', title: 'Melhor Risada', subtitle: 'O Alto-Falante', description: 'Contagia a sala inteira', position: 1 },
+      { contest_id: 'exemplo-atraso', event_id: 'exemplo', title: 'Maior Atraso', subtitle: '', description: '', position: 2 },
+      { contest_id: 'fechado-foto', event_id: 'exemplo-fechado', title: 'Melhor Foto', subtitle: '', description: '', position: 1 },
     ]),
     nominees: numbered([
       { nominee_id: 'exemplo-risada-carla', contest_id: 'exemplo-risada', name: 'Carla', photo_url: photo('carla'), text: 'Ri antes de contar a piada', position: 1 },
@@ -57,6 +57,7 @@ const GALA_GUESTS = [
 interface GalaContest {
   id: string;
   title: string;
+  subtitle?: string;
   description?: string;
   /** Number of the first Guest who voted; the next ones follow in order. */
   firstGuest: number;
@@ -65,8 +66,9 @@ interface GalaContest {
 
 const GALA_CONTESTS: GalaContest[] = [
   {
-    // A tie for 1st Place. Everyone but Ana and Bruno has voted.
+    // Two Winners. Everyone but Ana and Bruno has voted.
     id: 'gala-risada', title: 'Melhor Risada', firstGuest: 3,
+    subtitle: 'O Alto-Falante',
     description: 'Contagia a sala inteira',
     nominees: [
       { name: 'Carla', votes: 6, text: 'Ri antes de contar a piada' },
@@ -76,7 +78,7 @@ const GALA_CONTESTS: GalaContest[] = [
     ],
   },
   {
-    // Only two Nominees have votes, so there is no 3rd Place.
+    // Fewer than four Nominees, so all are Finalists.
     id: 'gala-atraso', title: 'Maior Atraso do Ano', firstGuest: 2,
     nominees: [
       { name: 'Bruno', votes: 12, text: '"Já estou chegando"' },
@@ -137,7 +139,7 @@ export function mockTables(): Tables {
     ]),
     contests: numbered([
       ...example.contests,
-      ...GALA_CONTESTS.map(({ id, title, description = '' }, i) => ({ contest_id: id, event_id: 'gala', title, description, position: i + 1 })),
+      ...GALA_CONTESTS.map(({ id, title, subtitle = '', description = '' }, i) => ({ contest_id: id, event_id: 'gala', title, subtitle, description, position: i + 1 })),
     ]),
     nominees: numbered([
       ...example.nominees,

@@ -2,11 +2,9 @@
 // are kept in localStorage, which also survives a closed tab or browser. Only
 // the Host removes them, on purpose, to rehearse again.
 import { jsonStore, type StorageSource } from '../storage.ts';
-import type { Place } from './places.ts';
+import type { Outcome } from './count.ts';
 
-export interface ContestResult {
-  /** In the order to reveal them. Empty for a Contest without Votes. */
-  places: Place[];
+export interface ContestResult extends Outcome {
   /** When the Votes were read, in milliseconds, if N8N did not answer at the Reveal and they came from the copy. */
   staleSince?: number;
 }
@@ -15,7 +13,8 @@ export interface ContestResult {
 export type Results = Record<string, ContestResult>;
 
 export function resultStore(storage: StorageSource, eventId: string) {
-  const store = jsonStore<Results>(storage, `gg-awards:results:${eventId}`, {});
+  // "outcomes", because browsers can still have results in an older shape under "results".
+  const store = jsonStore<Results>(storage, `gg-awards:outcomes:${eventId}`, {});
   return {
     load: store.load,
     /** Does nothing when the Contest already has a result. */

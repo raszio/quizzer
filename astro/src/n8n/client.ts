@@ -18,6 +18,8 @@ export interface Nominee {
 export interface Contest {
   id: string;
   title: string;
+  /** What the award is about in a few words, under a playful title. */
+  subtitle: string | null;
   description: string | null;
   nominees: Nominee[];
 }

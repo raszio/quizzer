@@ -9,3 +9,11 @@ export function setText(element: Element, text: string) {
 export function initialOf(name: string): string {
   return [...name.trim()][0]?.toUpperCase() ?? '';
 }
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Whether `text` has every word of the search, in any order. Accents and capitals do not matter. */
+export function matchesSearch(text: string, search: string): boolean {
+  const searched = plain(text);
+  return plain(search).split(/\s+/).every((word) => searched.includes(word));
+}
