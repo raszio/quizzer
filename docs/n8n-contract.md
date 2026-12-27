@@ -13,7 +13,7 @@ Statements about how N8N behaves carry a mark: **[docs]** is in the N8N document
 | Endpoint | Method and path | Used by | Purpose |
 | :-- | :-- | :-- | :-- |
 | Identify | `POST {base}/awards-identify` | voting page | Who is this guest, what can they vote in, what have they voted for |
-| Vote | `POST {base}/awards-vote` | voting page | Store one vote |
+| Vote | `POST {base}/awards-vote` | voting page | Store all votes of a guest, sent together |
 | Show | `POST {base}/awards-show` | the Show | Contests, nominees and number of guests |
 | Votes | `POST {base}/awards-votes` | the Show | Every vote, one row each, without names |
 
@@ -133,9 +133,9 @@ A vote is final. A guest's first vote in a contest counts and every later one is
 
 The same vote can arrive twice: a double tap, or a retry after the first answer got lost. If both arrive at the same moment, both can pass the check "has this guest voted?" before either is stored, and no unique rule in the table stops the second one. So there are four safeguards:
 
-1. The site sends each choice once, when the guest confirms all of them, and three at a time.
+1. The site sends all choices in one request, once, when the guest confirms them.
 2. The Vote workflow looks for an earlier vote before it stores one.
-3. After storing, it reads the votes again. The row with the lowest `id` for this guest and contest is the vote. If that is not the row just stored, it answers `already_voted`.
+3. After storing, it reads the votes again. The row with the lowest `id` for this guest and contest is the vote. If that is not the row just stored, the result for that contest is `already_voted`.
 4. The extra row can stay in the table. The Votes endpoint returns it, and the site counts only the first row per guest and contest.
 
 Use **Insert**, never **Upsert**: an upsert updates the row that exists **[docs]**, so a second vote would replace the first.
@@ -397,34 +397,44 @@ return reply(200, {
 
 `POST {base}/awards-vote`
 
+All votes of a guest arrive in one request, and one execution stores them.
+
 | Request field | Type | Rule |
 | :-- | :-- | :-- |
 | `phone` | string | Required |
 | `eventId` | string | Required |
-| `contestId` | string | Required |
-| `nomineeId` | string | Required |
+| `votes` | list | Required, with at least one entry and no contest twice |
+| `votes[].contestId` | string | Required |
+| `votes[].nomineeId` | string | Required |
 
 | Response field | Type | Content |
 | :-- | :-- | :-- |
-| `vote` | object | The stored vote: `contestId` and `nomineeId` |
+| `results` | list | One entry per entry of `votes`, in the same order |
 
-Check in this order and stop at the first problem:
+These problems refuse the whole request, and nothing is stored. Check in this order and stop at the first:
 
-| Status | `error` | When | Extra field |
-| :-- | :-- | :-- | :-- |
-| 400 | `invalid_request` | See above | |
-| 404 | `event_not_found` | See above | |
-| 404 | `guest_not_found` | No guest of this event has this number | |
-| 404 | `contest_not_found` | This event has no such contest | |
-| 404 | `nominee_not_found` | This contest has no such nominee | |
-| 409 | `already_voted` | This guest already has a vote in this contest | `vote`: the stored vote, `contestId` and `nomineeId` |
-| 403 | `voting_closed` | The closing time has passed | `closesAt` |
+| Status | `error` | When |
+| :-- | :-- | :-- |
+| 400 | `invalid_request` | See above. Also when `votes` breaks a rule above |
+| 404 | `event_not_found` | See above |
+| 404 | `guest_not_found` | No guest of this event has this number |
 
-`already_voted` comes before `voting_closed` on purpose. A guest who voted at the last second and lost the answer can retry and learn that the vote was stored.
+Otherwise the status is 200, and each vote has its own result. A vote that is refused does not stop the others. A stored vote gives `{ "vote": { "contestId", "nomineeId" } }`. For the others, check in this order and stop at the first problem:
+
+| `error` in the result | When | Extra field |
+| :-- | :-- | :-- |
+| `contest_not_found` | This event has no such contest | |
+| `nominee_not_found` | This contest has no such nominee | |
+| `already_voted` | This guest already has a vote in this contest | `vote`: the stored vote, `contestId` and `nomineeId` |
+| `voting_closed` | The closing time has passed | `closesAt` |
+
+`already_voted` comes before `voting_closed` on purpose. A guest who voted at the last second and lost the answer can retry and learn that the votes were stored.
 
 A guest may vote for themselves.
 
-#### Example: a vote is stored
+**Older pages.** Before votes were sent together, the site sent one request per vote, with `contestId` and `nomineeId` next to `phone` instead of `votes`. The code below still accepts that, and answers with the single result instead of `results`, so a page that was opened before the change keeps working. The mock does not. Remove it from Decide and Confirm (`single`) once the new site is published and nobody has an old page open.
+
+#### Example: votes are stored
 
 Request to `awards-vote`:
 
@@ -432,15 +442,22 @@ Request to `awards-vote`:
 {
   "phone": "11900000001",
   "eventId": "exemplo",
-  "contestId": "exemplo-risada",
-  "nomineeId": "exemplo-risada-diego"
+  "votes": [
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" },
+    { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" }
+  ]
 }
 ```
 
 Response, status `200`:
 
 ```json
-{ "vote": { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" } }
+{
+  "results": [
+    { "vote": { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" } },
+    { "vote": { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" } }
+  ]
+}
 ```
 
 #### Example: a field is missing
@@ -448,7 +465,52 @@ Response, status `200`:
 Request to `awards-vote`:
 
 ```json
-{ "phone": "11900000001", "eventId": "exemplo", "contestId": "exemplo-risada" }
+{
+  "phone": "11900000001",
+  "eventId": "exemplo",
+  "votes": [
+    { "contestId": "exemplo-risada" }
+  ]
+}
+```
+
+Response, status `400`:
+
+```json
+{ "error": "invalid_request" }
+```
+
+#### Example: no votes
+
+Request to `awards-vote`:
+
+```json
+{
+  "phone": "11900000001",
+  "eventId": "exemplo",
+  "votes": []
+}
+```
+
+Response, status `400`:
+
+```json
+{ "error": "invalid_request" }
+```
+
+#### Example: the same contest twice
+
+Request to `awards-vote`:
+
+```json
+{
+  "phone": "11900000001",
+  "eventId": "exemplo",
+  "votes": [
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" },
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-carla" }
+  ]
+}
 ```
 
 Response, status `400`:
@@ -465,8 +527,9 @@ Request to `awards-vote`:
 {
   "phone": "11900000001",
   "eventId": "outro",
-  "contestId": "exemplo-risada",
-  "nomineeId": "exemplo-risada-diego"
+  "votes": [
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" }
+  ]
 }
 ```
 
@@ -484,8 +547,9 @@ Request to `awards-vote`:
 {
   "phone": "11900000099",
   "eventId": "exemplo",
-  "contestId": "exemplo-risada",
-  "nomineeId": "exemplo-risada-diego"
+  "votes": [
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" }
+  ]
 }
 ```
 
@@ -495,7 +559,9 @@ Response, status `404`:
 { "error": "guest_not_found" }
 ```
 
-#### Example: unknown contest
+#### Example: unknown contest, and a nominee of another contest
+
+The third vote is stored.
 
 Request to `awards-vote`:
 
@@ -503,39 +569,29 @@ Request to `awards-vote`:
 {
   "phone": "11900000001",
   "eventId": "exemplo",
-  "contestId": "exemplo-danca",
-  "nomineeId": "exemplo-risada-diego"
+  "votes": [
+    { "contestId": "exemplo-danca", "nomineeId": "exemplo-risada-diego" },
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-atraso-bruno" },
+    { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" }
+  ]
 }
 ```
 
-Response, status `404`:
-
-```json
-{ "error": "contest_not_found" }
-```
-
-#### Example: nominee of another contest
-
-Request to `awards-vote`:
+Response, status `200`:
 
 ```json
 {
-  "phone": "11900000001",
-  "eventId": "exemplo",
-  "contestId": "exemplo-risada",
-  "nomineeId": "exemplo-atraso-bruno"
+  "results": [
+    { "error": "contest_not_found" },
+    { "error": "nominee_not_found" },
+    { "vote": { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" } }
+  ]
 }
-```
-
-Response, status `404`:
-
-```json
-{ "error": "nominee_not_found" }
 ```
 
 #### Example: second vote in the same contest
 
-Bruno has already voted for Carla and now tries Diego.
+Bruno has already voted for Carla and now tries Diego. His vote in the other contest is new.
 
 Request to `awards-vote`:
 
@@ -543,17 +599,21 @@ Request to `awards-vote`:
 {
   "phone": "11900000002",
   "eventId": "exemplo",
-  "contestId": "exemplo-risada",
-  "nomineeId": "exemplo-risada-diego"
+  "votes": [
+    { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-diego" },
+    { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" }
+  ]
 }
 ```
 
-Response, status `409`:
+Response, status `200`:
 
 ```json
 {
-  "error": "already_voted",
-  "vote": { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-carla" }
+  "results": [
+    { "error": "already_voted", "vote": { "contestId": "exemplo-risada", "nomineeId": "exemplo-risada-carla" } },
+    { "vote": { "contestId": "exemplo-atraso", "nomineeId": "exemplo-atraso-bruno" } }
+  ]
 }
 ```
 
@@ -565,15 +625,20 @@ Request to `awards-vote`:
 {
   "phone": "11900000001",
   "eventId": "exemplo-fechado",
-  "contestId": "fechado-foto",
-  "nomineeId": "fechado-foto-elisa"
+  "votes": [
+    { "contestId": "fechado-foto", "nomineeId": "fechado-foto-elisa" }
+  ]
 }
 ```
 
-Response, status `403`:
+Response, status `200`:
 
 ```json
-{ "error": "voting_closed", "closesAt": "2025-12-31T23:30:00-03:00" }
+{
+  "results": [
+    { "error": "voting_closed", "closesAt": "2025-12-31T23:30:00-03:00" }
+  ]
+}
 ```
 
 #### Extra nodes
@@ -583,6 +648,8 @@ Response, status `403`:
                        ├ true  → Insert vote → Votes after → Confirm → Respond
                        └ false → Respond
 ```
+
+Decide returns one item per vote to store, so **Insert vote** runs once per row and Confirm sees them all. When there is nothing to store, it returns one item with the answer.
 
 - **May store?** (If node): one condition of type Boolean, `{{ $json.insert }}` **is true**. Both branches end in the same Respond node.
 - **Insert vote** (Data table node): **Resource** Row, **Operation** Insert, table `votes`, **Map Each Column Manually** **[docs]**, with the expressions below. Leave the option **Optimize Bulk** off, because it stops the node from returning the new row **[docs]**.
@@ -614,9 +681,13 @@ const phoneOf = (value) => {
 
 const phone = phoneOf(body.phone);
 const eventId = text(body.eventId);
-const contestId = text(body.contestId);
-const nomineeId = text(body.nomineeId);
-if (!phone || !eventId || !contestId || !nomineeId) return reply(400, { error: 'invalid_request' });
+// Older pages send one vote per request, without a list.
+const single = !Array.isArray(body.votes);
+const votes = (single ? [body] : body.votes)
+  .map((vote) => ({ contestId: text(vote?.contestId), nomineeId: text(vote?.nomineeId) }));
+const complete = votes.length > 0 && votes.every((vote) => vote.contestId && vote.nomineeId);
+const repeated = new Set(votes.map((vote) => vote.contestId)).size < votes.length;
+if (!phone || !eventId || !complete || repeated) return reply(400, { error: 'invalid_request' });
 
 const event = rows('Events').find((row) => text(row.event_id) === eventId);
 if (!event) return reply(404, { error: 'event_not_found' });
@@ -625,39 +696,35 @@ const guest = rows('Guests').find((row) =>
   text(row.event_id) === text(event.event_id) && phoneOf(row.phone) === phone);
 if (!guest) return reply(404, { error: 'guest_not_found' });
 
-const contest = rows('Contests').find((row) =>
-  text(row.event_id) === text(event.event_id) && text(row.contest_id) === contestId);
-if (!contest) return reply(404, { error: 'contest_not_found' });
-
-const nominee = rows('Nominees').find((row) =>
-  text(row.contest_id) === text(contest.contest_id) && text(row.nominee_id) === nomineeId);
-if (!nominee) return reply(404, { error: 'nominee_not_found' });
-
-const earlier = rows('Votes').find((row) =>
-  text(row.guest_id) === text(guest.guest_id) && text(row.contest_id) === text(contest.contest_id));
-if (earlier) {
-  return reply(409, {
-    error: 'already_voted',
-    vote: { contestId: text(earlier.contest_id), nomineeId: text(earlier.nominee_id) },
-  });
-}
-
+const contests = rows('Contests').filter((row) => text(row.event_id) === text(event.event_id));
+const nominees = rows('Nominees');
+const earlierVotes = rows('Votes').filter((row) => text(row.guest_id) === text(guest.guest_id));
 // Written this way round, a closes_at that is not a valid date counts as closed.
 const isOpen = Date.now() < new Date(event.closes_at).getTime();
-if (!isOpen) return reply(403, { error: 'voting_closed', closesAt: event.closes_at });
+const votedAt = new Date().toISOString();
 
-return [{
-  json: {
-    insert: true,
-    row: {
-      event_id: text(event.event_id),
-      contest_id: text(contest.contest_id),
-      nominee_id: text(nominee.nominee_id),
-      guest_id: text(guest.guest_id),
-      voted_at: new Date().toISOString(),
-    },
-  },
-}];
+const toStore = [];
+// One result per vote, in the order of the request. Confirm fills in the ones that are null.
+const results = votes.map(({ contestId, nomineeId }) => {
+  if (!contests.some((row) => text(row.contest_id) === contestId)) return { error: 'contest_not_found' };
+  if (!nominees.some((row) => text(row.contest_id) === contestId && text(row.nominee_id) === nomineeId)) {
+    return { error: 'nominee_not_found' };
+  }
+  const earlier = earlierVotes.find((row) => text(row.contest_id) === contestId);
+  if (earlier) return { error: 'already_voted', vote: { contestId, nomineeId: text(earlier.nominee_id) } };
+  if (!isOpen) return { error: 'voting_closed', closesAt: event.closes_at };
+  toStore.push({
+    event_id: text(event.event_id),
+    contest_id: contestId,
+    nominee_id: nomineeId,
+    guest_id: text(guest.guest_id),
+    voted_at: votedAt,
+  });
+  return null;
+});
+
+if (!toStore.length) return reply(200, single ? results[0] : { results });
+return toStore.map((row) => ({ json: { insert: true, row, results, single } }));
 ```
 
 #### Code for Confirm (Vote)
@@ -665,16 +732,23 @@ return [{
 ```js
 // awards-vote: Confirm
 const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
-const stored = $('Insert vote').first().json;
-const first = $('Votes after').all().map((item) => item.json)
-  .filter((row) => text(row.guest_id) === text(stored.guest_id) && text(row.contest_id) === text(stored.contest_id))
-  .sort((a, b) => a.id - b.id)[0];
-if (!first) throw new Error('The stored vote was not found');
+const { results, single } = $('Decide').first().json;
+const stored = $('Insert vote').all().map((item) => item.json);
+const after = $('Votes after').all().map((item) => item.json)
+  .filter((row) => row.id !== undefined).sort((a, b) => a.id - b.id);
 
-const vote = { contestId: text(first.contest_id), nomineeId: text(first.nominee_id) };
-return text(first.id) === text(stored.id)
-  ? [{ json: { status: 200, response: { vote } } }]
-  : [{ json: { status: 409, response: { error: 'already_voted', vote } } }];
+// The rows were stored in the order of the results that are still null.
+let next = 0;
+const complete = results.map((result) => {
+  if (result) return result;
+  const row = stored[next++];
+  const first = row && after.find((other) =>
+    text(other.guest_id) === text(row.guest_id) && text(other.contest_id) === text(row.contest_id));
+  if (!first) throw new Error('A stored vote was not found');
+  const vote = { contestId: text(first.contest_id), nomineeId: text(first.nominee_id) };
+  return text(first.id) === text(row.id) ? { vote } : { error: 'already_voted', vote };
+});
+return [{ json: { status: 200, response: single ? complete[0] : { results: complete } } }];
 ```
 
 ### 3. Show
@@ -989,7 +1063,7 @@ curl -i https://n8n.example.com/webhook/awards-identify \
   -d '{"phone":"11900000002","eventId":"exemplo"}'
 ```
 
-The answer must also have the header `Access-Control-Allow-Origin: https://awards.davi.dev.br`. The example "a vote is stored" only works once; delete the new row from `votes` to repeat it.
+The answer must also have the header `Access-Control-Allow-Origin: https://awards.davi.dev.br`. The examples that store votes only work once; delete the new rows from `votes` to repeat them.
 
 ## Known limits
 
@@ -1067,5 +1141,5 @@ Checked on 26 December 2026 against the source of the documentation ([n8n-io/n8n
 | Type guessing in CSV import | source | `csv-parser.service.ts` |
 | Choosing a column's type in the CSV import screen | unverified | |
 | How your proxy treats `OPTIONS` requests and CORS headers | unverified | Depends on your server |
-| Whether two votes stored at the same instant always become visible in the order of their `id`. If not, both could get status 200; the count is still right, because the site counts the lowest `id` | unverified | |
+| Whether two votes stored at the same instant always become visible in the order of their `id`. If not, both could count as stored; the count is still right, because the site counts the lowest `id` | unverified | |
 | The complete workflows on a running N8N | unverified | `npm test -w astro` runs the code blocks against the examples in this document, with stand-ins for the N8N nodes |

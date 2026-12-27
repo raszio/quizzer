@@ -81,24 +81,28 @@ const handlers: Record<Endpoint, (body: Request, context: Context) => Answer> = 
 
   vote(body, { tables, now }) {
     const phone = normalizePhone(text(body.phone));
-    const [eventId, contestId, nomineeId] = [text(body.eventId), text(body.contestId), text(body.nomineeId)];
-    if (!phone || !eventId || !contestId || !nomineeId) return invalid();
+    const eventId = text(body.eventId);
+    const votes = (Array.isArray(body.votes) ? body.votes : []).map((vote: Request | null) => (
+      { contestId: text(vote?.contestId), nomineeId: text(vote?.nomineeId) }));
+    const complete = votes.length && votes.every(({ contestId, nomineeId }) => contestId && nomineeId);
+    if (!phone || !eventId || !complete || new Set(votes.map((v) => v.contestId)).size < votes.length) return invalid();
     const event = findEvent(tables, eventId);
     if (!event) return refuse(404, 'event_not_found');
     const guest = findGuest(tables, eventId, phone);
     if (!guest) return refuse(404, 'guest_not_found');
-    if (!tables.contests.some((c) => c.event_id === eventId && c.contest_id === contestId)) return refuse(404, 'contest_not_found');
-    if (!tables.nominees.some((n) => n.contest_id === contestId && n.nominee_id === nomineeId)) return refuse(404, 'nominee_not_found');
 
-    const earlier = tables.votes.find((v) => v.guest_id === guest.guest_id && v.contest_id === contestId);
-    if (earlier) return refuse(409, 'already_voted', { vote: { contestId, nomineeId: earlier.nominee_id } });
-    if (!isVotingOpen(event.closes_at, now)) return refuse(403, 'voting_closed', { closesAt: event.closes_at });
-
-    tables.votes.push({
-      id: tables.votes.length + 1, event_id: eventId, contest_id: contestId, nominee_id: nomineeId,
-      guest_id: guest.guest_id, voted_at: new Date(now).toISOString(),
-    });
-    return ok({ vote: { contestId, nomineeId } });
+    return ok({ results: votes.map(({ contestId, nomineeId }) => {
+      if (!tables.contests.some((c) => c.event_id === eventId && c.contest_id === contestId)) return { error: 'contest_not_found' };
+      if (!tables.nominees.some((n) => n.contest_id === contestId && n.nominee_id === nomineeId)) return { error: 'nominee_not_found' };
+      const earlier = tables.votes.find((v) => v.guest_id === guest.guest_id && v.contest_id === contestId);
+      if (earlier) return { error: 'already_voted', vote: { contestId, nomineeId: earlier.nominee_id } };
+      if (!isVotingOpen(event.closes_at, now)) return { error: 'voting_closed', closesAt: event.closes_at };
+      tables.votes.push({
+        id: tables.votes.length + 1, event_id: eventId, contest_id: contestId, nominee_id: nomineeId,
+        guest_id: guest.guest_id, voted_at: new Date(now).toISOString(),
+      });
+      return { vote: { contestId, nomineeId } };
+    }) });
   },
 
   show(body, context) {

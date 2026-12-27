@@ -58,10 +58,13 @@ export interface VoteRow extends Vote {
 type Refusal<Code extends string> = { code: Code | 'invalid_request' | 'event_not_found' | 'unavailable' };
 
 export type IdentifyError = Refusal<'guest_not_found'>;
-export type VoteError =
-  | Refusal<'guest_not_found' | 'contest_not_found' | 'nominee_not_found'>
-  | { code: 'already_voted'; vote: Vote }
-  | { code: 'voting_closed'; closesAt: string };
+export type VoteError = Refusal<'guest_not_found'>;
+/** What became of one Vote. `already_voted` means that `vote`, for another Nominee, was stored before and counts. */
+export type VoteResult =
+  | { vote: Vote; error?: undefined }
+  | { error: 'already_voted'; vote: Vote }
+  | { error: 'voting_closed'; closesAt: string }
+  | { error: 'contest_not_found' | 'nominee_not_found' };
 export type HostError = Refusal<'wrong_password'>;
 
 export type Result<Data, Failure> = { ok: true; data: Data } | { ok: false; error: Failure };
@@ -75,10 +78,11 @@ export interface N8nClient {
   /** `phone` as 11 digits, see normalizePhone. Without `eventId`, the active Event. */
   identify(request: { phone: string; eventId?: string }, options?: CallOptions): Promise<Result<Identified, IdentifyError>>;
   /**
-   * Safe to call again after `unavailable`: when the same Vote was already
-   * stored, it succeeds. `already_voted` means the Guest chose another Nominee.
+   * Sends all Votes in one request, at most one per Contest. `results` has one
+   * entry per Vote, in the same order: one that is refused does not stop the others.
+   * Safe to call again after `unavailable`: a Vote that was already stored succeeds.
    */
-  vote(request: { phone: string; eventId: string } & Vote, options?: CallOptions): Promise<Result<{ vote: Vote }, VoteError>>;
+  vote(request: { phone: string; eventId: string; votes: Vote[] }, options?: CallOptions): Promise<Result<{ results: VoteResult[] }, VoteError>>;
   /** Without `eventId`, the active Event. */
   show(request: { password: string; eventId?: string }, options?: CallOptions): Promise<Result<ShowData, HostError>>;
   /** Oldest first. A Guest can have more than one row per Contest: only the first counts. */
@@ -92,6 +96,15 @@ const COMMON_ERRORS = ['invalid_request', 'event_not_found'];
 type Body = Record<string, unknown>;
 const isObject = (value: unknown): value is Body => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isVote = (value: unknown) => isObject(value) && typeof value.contestId === 'string' && typeof value.nomineeId === 'string';
+
+function isVoteResult(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  switch (value.error) {
+    case undefined: case 'already_voted': return isVote(value.vote);
+    case 'voting_closed': return typeof value.closesAt === 'string';
+    default: return value.error === 'contest_not_found' || value.error === 'nominee_not_found';
+  }
+}
 
 /** Calls never throw. `baseUrl` is the setting PUBLIC_N8N_BASE_URL; without it every call is `unavailable`. */
 export function createN8nClient(baseUrl: string | undefined): N8nClient {
@@ -146,17 +159,14 @@ export function createN8nClient(baseUrl: string | undefined): N8nClient {
       { guest_not_found: always }),
 
     async vote(request, options = {}) {
-      const result = await call<{ vote: Vote }, VoteError>('awards-vote', request, options,
-        (body) => isVote(body.vote),
-        {
-          guest_not_found: always, contest_not_found: always, nominee_not_found: always,
-          already_voted: (body) => isVote(body.vote),
-          voting_closed: (body) => typeof body.closesAt === 'string',
-        });
-      if (!result.ok && result.error.code === 'already_voted' && result.error.vote.nomineeId === request.nomineeId) {
-        return { ok: true, data: { vote: result.error.vote } };
-      }
-      return result;
+      const { votes } = request;
+      const result = await call<{ results: VoteResult[] }, VoteError>('awards-vote', request, options,
+        (body) => Array.isArray(body.results) && body.results.length === votes.length && body.results.every(isVoteResult),
+        { guest_not_found: always });
+      if (!result.ok) return result;
+      const results = result.data.results.map((entry, i): VoteResult =>
+        (entry.error === 'already_voted' && entry.vote.nomineeId === votes[i].nomineeId ? { vote: entry.vote } : entry));
+      return { ok: true, data: { results } };
     },
 
     show: (request, options = {}) => call('awards-show', request, options,

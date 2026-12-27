@@ -32,7 +32,7 @@ function submissionTexts(submission: Submission, unsent: number, remaining: numb
       send: 'Selar e enviar', cancel: 'Voltar',
     };
     case 'sending': return {
-      title: 'Selando seu envelope', text: `${submission.sent} de ${submission.total} votos enviados. Não feche esta página.`, send: 'Enviando…',
+      title: 'Selando seu envelope', text: `Enviando ${votes(unsent)}. Não feche esta página.`, send: 'Enviando…',
     };
     case 'unanswered': return {
       title: unsent === 1 ? 'Falta confirmar 1 voto' : `Falta confirmar ${votes(unsent)}`,

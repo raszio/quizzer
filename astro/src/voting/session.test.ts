@@ -26,16 +26,16 @@ interface Visit {
   voteOptions?: CallOptions;
 }
 
-/** Opens the page; `views` is everything it has shown, oldest first, and `sent` the Votes sent to N8N. */
+/** Opens the page; `views` is everything it has shown, oldest first, and `sent` the Votes of each request to N8N. */
 function visit({ memory = phoneMemory(), drafts = draftMemory(), eventId, clock, voteOptions }: Visit = {}) {
   const views: View[] = [];
-  const sent: string[] = [];
+  const sent: string[][] = [];
   const client = createN8nClient(mock.baseUrl);
   const session = createSession({
     n8n: {
       identify: client.identify,
       vote: (request) => {
-        sent.push(request.nomineeId);
+        sent.push(request.votes.map((vote) => vote.nomineeId));
         return client.vote(request, voteOptions);
       },
     },
@@ -209,11 +209,11 @@ test('a Guest chooses in every Contest, confirms once, and all Votes are stored'
   assert.deepEqual(sent, [], 'nothing is sent before the confirmation');
 
   const sending = session.send();
-  assert.deepEqual(contests().submission, { status: 'sending', sent: 0, total: 4 });
+  assert.deepEqual(contests().submission, { status: 'sending' });
   assert.equal(voteIn('gala-karaoke'), undefined, 'not cast before N8N answers');
   await sending;
   assert.deepEqual(now(), SEALED);
-  assert.deepEqual([...sent].sort(), [...ALL].sort());
+  assert.deepEqual(sent, [ALL], 'one request with all Votes');
   assert.deepEqual(await storedVotes(), [...ALL].sort());
 });
 
@@ -231,7 +231,7 @@ test('a Choice can be changed and taken back until it is sent', async () => {
   await send('gala-karaoke-paulo');
   session.choose('gala-karaoke', 'gala-karaoke-gabi');
   assert.deepEqual(now(), SEALED, 'a Vote is final');
-  assert.deepEqual(sent, ['gala-karaoke-paulo']);
+  assert.deepEqual(sent, [['gala-karaoke-paulo']]);
 });
 
 test('a sent envelope is final, also with Contests left blank, and shows no Contests or Votes on any device', async () => {
@@ -244,7 +244,7 @@ test('a sent envelope is final, also with Contests left blank, and shows no Cont
   session.review();
   await session.send();
   assert.deepEqual(now(), SEALED);
-  assert.deepEqual(sent, ['gala-karaoke-gabi']);
+  assert.deepEqual(sent, [['gala-karaoke-gabi']]);
 
   const remembered = visit({ memory });
   await remembered.session.start();
@@ -261,7 +261,7 @@ test('an envelope that was only partly stored stays open after a reload, until t
   const first = await visitContests({ drafts });
   first.session.choose('gala-karaoke', 'gala-karaoke-gabi');
   first.session.choose('gala-risada', 'gala-risada-hugo');
-  await createN8nClient(mock.baseUrl).vote({ phone: '11900000001', eventId: 'gala', contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' });
+  await createN8nClient(mock.baseUrl).vote({ phone: '11900000001', eventId: 'gala', votes: [{ contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' }] });
 
   const second = await visitContests({ drafts });
   assert.equal(second.choiceIn('gala-karaoke'), 'gala-karaoke-gabi');
@@ -293,7 +293,7 @@ test('while Votes are being sent nothing changes them, and a double tap sends ea
   assert.equal(choiceIn('gala-karaoke'), 'gala-karaoke-paulo');
   await sending;
   await session.send();
-  assert.deepEqual(sent, ['gala-karaoke-paulo']);
+  assert.deepEqual(sent, [['gala-karaoke-paulo']]);
   assert.deepEqual(now(), SEALED);
 });
 

@@ -94,15 +94,17 @@ test('N8N code with numbers for IDs: also when the votes hold numbers', () => {
   for (const vote of tables.votes as unknown as Json[]) for (const id of ['event_id', 'contest_id', 'nominee_id', 'guest_id']) vote[id] = Number(vote[id]);
   for (const title of ['a guest who has voted in one contest', 'second vote in the same contest', 'all votes of an event']) {
     const { path, request, status, response } = examples.find((e) => e.title === title)!;
-    assert.deepEqual(runWorkflow(path, withNumbers(request), tables), { status, response: withNumbers(response) }, title);
+    assert.deepEqual(runWorkflow(path, withNumbers(request), structuredClone(tables)), { status, response: withNumbers(response) }, title);
   }
 });
 
 test('a closing time that cannot be read closes voting, as in the site and the mock', () => {
-  const { path, request } = examples.find((e) => e.title === 'a vote is stored')!;
+  const { path, request } = examples.find((e) => e.title === 'votes are stored')!;
   const tables = exampleTables();
   tables.events[0].closes_at = '31/12 às 23h30';
-  assert.deepEqual(runWorkflow(path, request, tables), { status: 403, response: { error: 'voting_closed', closesAt: '31/12 às 23h30' } });
+  assert.deepEqual(runWorkflow(path, request, tables), {
+    status: 200, response: { results: Array(2).fill({ error: 'voting_closed', closesAt: '31/12 às 23h30' }) },
+  });
 });
 
 test('N8N code and mock agree on the active Event, used when no Event is given', async () => {
@@ -121,17 +123,24 @@ test('N8N code and mock agree on the active Event, used when no Event is given',
   }
 });
 
-test('N8N code: two equal votes that both passed the first check give one success', () => {
+test('N8N code: when equal requests both passed the first check, only one stores the votes', () => {
   const tables = exampleTables();
-  const vote = examples.find((e) => e.title === 'a vote is stored')!;
+  const { request, response } = examples.find((e) => e.title === 'votes are stored')!;
   // Both executions read the votes before either stores one.
-  const [first, second] = [0, 1].map(() => runNode('awards-vote: Decide', nodes(vote.request, tables)));
-  const rows = [first, second].map((decided) => insert(tables, decided.row as Json));
-  const answers = rows.map((row) => runNode('awards-vote: Confirm', { 'Insert vote': [row], 'Votes after': tables.votes }));
-  assert.deepEqual(answers, [
-    { status: 200, response: vote.response },
-    { status: 409, response: { error: 'already_voted', ...vote.response } },
-  ]);
+  const both = [0, 1].map(() => runNode('awards-vote: Decide', nodes(request, tables)));
+  const stored = both.map((decided) => decided.map(({ row }) => insert(tables, row as Json)));
+  const answers = both.map((decided, i) => confirm(decided, stored[i], tables));
+  const refused = (response.results as Json[]).map((result) => ({ error: 'already_voted', ...result }));
+  assert.deepEqual(answers, [{ status: 200, response }, { status: 200, response: { results: refused } }]);
+});
+
+test('N8N code: a page from before votes were sent together can still send one', () => {
+  const tables = exampleTables();
+  const vote = { contestId: 'exemplo-risada', nomineeId: 'exemplo-risada-diego' };
+  const send = (choice: Json) => runWorkflow('awards-vote', { phone: '11900000001', eventId: 'exemplo', ...choice }, tables);
+  assert.deepEqual(send(vote), { status: 200, response: { vote } });
+  assert.deepEqual(send({ ...vote, nomineeId: 'exemplo-risada-carla' }), { status: 200, response: { error: 'already_voted', vote } });
+  assert.deepEqual(send({ contestId: 'exemplo-risada' }), { status: 400, response: { error: 'invalid_request' } });
 });
 
 // Stand-ins for N8N, as far as the contract's code uses it.
@@ -154,7 +163,7 @@ function nodes(body: Json, tables: Tables): Record<string, object[]> {
   };
 }
 
-function runNode(name: string, inputs: Record<string, object[]>): Json {
+function runNode(name: string, inputs: Record<string, object[]>): Json[] {
   const code = contract.match(new RegExp(`\`\`\`js\\n(// ${name}\\n[^\`]+)\`\`\``))?.[1];
   assert.ok(code, `no code for ${name}`);
   const $ = (node: string) => {
@@ -162,8 +171,7 @@ function runNode(name: string, inputs: Record<string, object[]>): Json {
     return { all: () => items, first: () => items[0] };
   };
   const output = new Function('$', 'Date', code)($, FixedDate) as { json: Json }[];
-  assert.equal(output.length, 1);
-  return output[0].json;
+  return output.map(({ json }) => json);
 }
 
 function insert(tables: Tables, row: Json): Json {
@@ -172,10 +180,12 @@ function insert(tables: Tables, row: Json): Json {
   return stored;
 }
 
+const confirm = (decided: Json[], stored: Json[], tables: Tables): Json =>
+  runNode('awards-vote: Confirm', { Decide: decided, 'Insert vote': stored, 'Votes after': tables.votes })[0];
+
 function runWorkflow(path: string, body: Json, tables: Tables): Json {
   const decided = runNode(`${path}: Decide`, nodes(body, tables));
-  const answer = decided.insert
-    ? runNode(`${path}: Confirm`, { 'Insert vote': [insert(tables, decided.row as Json)], 'Votes after': tables.votes })
-    : decided;
+  const answer = decided[0].insert ? confirm(decided, decided.map(({ row }) => insert(tables, row as Json)), tables) : decided[0];
+  if (!decided[0].insert) assert.equal(decided.length, 1);
   return { status: answer.status, response: answer.response };
 }

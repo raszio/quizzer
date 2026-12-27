@@ -60,7 +60,7 @@ test('refusals come back as their error code', async () => {
 
 test('a stored Vote shows up the next time the Guest is identified', async () => {
   const vote = { contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' };
-  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', ...vote }), { ok: true, data: { vote } });
+  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', votes: [vote] }), { ok: true, data: { results: [{ vote }] } });
   const again = await n8n.identify({ phone: ANA });
   assert.ok(again.ok);
   assert.deepEqual(again.data.votes, [vote]);
@@ -68,19 +68,19 @@ test('a stored Vote shows up the next time the Guest is identified', async () =>
 
 test('a second Vote for another Nominee is refused with the stored one', async () => {
   const vote = { contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' };
-  await n8n.vote({ phone: ANA, eventId: 'gala', ...vote });
+  await n8n.vote({ phone: ANA, eventId: 'gala', votes: [vote] });
   assert.deepEqual(
-    await n8n.vote({ phone: ANA, eventId: 'gala', contestId: 'gala-risada', nomineeId: 'gala-risada-zeca' }),
-    { ok: false, error: { code: 'already_voted', vote } },
+    await n8n.vote({ phone: ANA, eventId: 'gala', votes: [{ contestId: 'gala-risada', nomineeId: 'gala-risada-zeca' }] }),
+    { ok: true, data: { results: [{ error: 'already_voted', vote }] } },
   );
 });
 
 test('a Vote whose answer got lost can be sent again, and is stored once', async () => {
   const vote = { contestId: 'gala-karaoke', nomineeId: 'gala-karaoke-gabi' };
   mock.control({ delayMs: 300 });
-  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', ...vote }, { timeoutMs: 50 }), unavailable);
+  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', votes: [vote] }, { timeoutMs: 50 }), unavailable);
   mock.control({ delayMs: 0 });
-  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', ...vote }), { ok: true, data: { vote } });
+  assert.deepEqual(await n8n.vote({ phone: ANA, eventId: 'gala', votes: [vote] }), { ok: true, data: { results: [{ vote }] } });
   const all = await n8n.votes({ password: PASSWORD, eventId: 'gala' });
   assert.ok(all.ok);
   assert.equal(all.data.votes.filter((v) => v.contestId === 'gala-karaoke').length, 1);
@@ -89,8 +89,8 @@ test('a Vote whose answer got lost can be sent again, and is stored once', async
 test('a late Vote is refused with the closing time', async () => {
   mock.control({ now: '2037-01-01T00:00:00-03:00' });
   assert.deepEqual(
-    await n8n.vote({ phone: ANA, eventId: 'gala', contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' }),
-    { ok: false, error: { code: 'voting_closed', closesAt: '2036-12-31T23:30:00-03:00' } },
+    await n8n.vote({ phone: ANA, eventId: 'gala', votes: [{ contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' }] }),
+    { ok: true, data: { results: [{ error: 'voting_closed', closesAt: '2036-12-31T23:30:00-03:00' }] } },
   );
 });
 
@@ -112,9 +112,10 @@ test('a failure in N8N, a stopped N8N and a missing address are all "unavailable
 });
 
 test('an answer outside the contract never counts as success', async () => {
-  const vote = { phone: ANA, eventId: 'gala', contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' };
+  const vote = { phone: ANA, eventId: 'gala', votes: [{ contestId: 'gala-risada', nomineeId: 'gala-risada-hugo' }] };
   // N8N sends the first when a workflow ends without responding.
-  for (const answer of ['{"message":"Workflow executed successfully"}', '', '<html></html>', 'null', '{"error":"novo_erro"}']) {
+  for (const answer of ['{"message":"Workflow executed successfully"}', '', '<html></html>', 'null', '{"error":"novo_erro"}',
+    '{"results":[]}', '{"results":[{"error":"novo_erro"}]}', '{"results":[{}]}']) {
     await withServer(200, answer, async (baseUrl) => {
       const client = createN8nClient(baseUrl);
       assert.deepEqual(await client.vote(vote), unavailable, answer);

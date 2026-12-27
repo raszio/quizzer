@@ -32,13 +32,13 @@ export type View =
    */
   | { name: 'sealed'; firstName: string; earlier: number };
 
-/** Sending all Choices at once. Those that N8N stored are Votes, also when others failed. */
+/** Sending all Choices, in one request. Those that N8N stored are Votes, also when others failed. */
 export type Submission =
   | { status: 'confirm' }
-  | { status: 'sending'; sent: number; total: number }
+  | { status: 'sending' }
   /**
    * About the Choices that are left.
-   * - `unanswered`: N8N did not answer, so some may be stored; sending them again is safe.
+   * - `unanswered`: N8N did not answer, so they may be stored; sending them again is safe.
    * - `late`: voting ended first. - `refused`: N8N no longer knows what the Guest chose. Neither is stored.
    */
   | { status: 'unanswered' | 'late' | 'refused' };
@@ -63,9 +63,6 @@ export interface DraftMemory {
   save(draft: Draft): void;
   clear(): void;
 }
-
-/** Each Vote takes N8N about a second, and it has to serve other Guests too. */
-const AT_A_TIME = 3;
 
 export interface SessionOptions {
   n8n: Pick<N8nClient, 'identify' | 'vote'>;
@@ -225,43 +222,27 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
       if (!found || (submission?.status !== 'confirm' && submission?.status !== 'unanswered')) return;
       const { event, guest } = found;
       const { phone } = request;
-      const waiting = [...choices];
-      const total = waiting.length;
-      let stored = 0;
-      /** The worst thing that happened: `late` hides the others, and `unanswered` can be tried again. */
+      const votes = [...choices];
+      /** The worst thing that happened: `late` hides `refused`. */
       let problem: 'late' | 'unanswered' | 'refused' | undefined;
-      // The Guest can change the number meanwhile.
-      const isCurrent = () => found?.guest === guest;
 
-      submission = { status: 'sending', sent: stored, total };
+      submission = { status: 'sending' };
       showContests();
+      const answer = await n8n.vote({ phone, eventId: event.id, votes });
+      // The Guest can change the number meanwhile.
+      if (found?.guest !== guest) return;
 
-      async function sendNext(): Promise<void> {
-        const choice = waiting.shift();
-        if (!choice) return;
-        const result = await n8n.vote({ phone, eventId: event.id, ...choice });
-        if (!isCurrent()) return;
-
-        const another = !result.ok && result.error.code === 'already_voted' ? result.error.vote : null;
-        if (result.ok || another) {
-          if (another) earlier = [...earlier, choice.contestId];
-          store({ contestId: choice.contestId, nomineeId: (another ?? choice).nomineeId });
-          submission = { status: 'sending', sent: ++stored, total };
-          showContests();
-        } else if (result.error.code === 'voting_closed') {
+      if (!answer.ok) problem = answer.error.code === 'unavailable' ? 'unanswered' : 'refused';
+      else for (const result of answer.data.results) {
+        if (!result.error) store(result.vote);
+        else if (result.error === 'already_voted') {
+          earlier = [...earlier, result.vote.contestId];
+          store(result.vote);
+        } else if (result.error === 'voting_closed') {
           closing?.close();
           problem = 'late';
-        } else if (result.error.code === 'unavailable') {
-          if (problem !== 'late') problem = 'unanswered';
-        } else {
-          problem ??= 'refused';
-        }
-        // After these, the others would only make the Guest wait for the same answer.
-        if (problem !== 'late' && problem !== 'unanswered') return sendNext();
+        } else problem ??= 'refused';
       }
-
-      await Promise.all(Array.from({ length: AT_A_TIME }, sendNext));
-      if (!isCurrent()) return;
       submission = problem ? { status: problem } : null;
       sent = !problem;
       showContests();
