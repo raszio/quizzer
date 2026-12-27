@@ -53,7 +53,8 @@ Data tables have no "unique" setting **[source]**, so check uniqueness yourself 
 | `contest_id` | string | Unique across all events |
 | `event_id` | string | The event it belongs to |
 | `title` | string | Name shown on the site |
-| `description` | string | Optional short text under the title. Leave it empty for none |
+| `subtitle` | string | Optional few words under the title, saying what the award is about. Leave it empty for none |
+| `description` | string | Optional short text under the title and subtitle. Leave it empty for none |
 | `position` | number | Order in the event: 1, 2, 3… |
 
 ### `nominees`
@@ -124,7 +125,7 @@ N8N alone decides when voting ends, because the clock of a phone can be wrong. T
 
 Use square JPEG or WebP photos of about 1000 × 1000 pixels and **at most 300 KB** each. Photos straight from a phone have 3 to 8 MB: make them smaller first.
 
-The Show loads every photo before its opening screen, three at a time, and gives each one 20 seconds. Guests load the same photos on mobile data. The site crops photos that are not square, around the centre.
+The Show loads every photo before its opening screen, three at a time, and gives each one 20 seconds. The voting page shows only names. The site crops photos that are not square, around the centre.
 
 ### Second votes and double taps
 
@@ -132,7 +133,7 @@ A vote is final. A guest's first vote in a contest counts and every later one is
 
 The same vote can arrive twice: a double tap, or a retry after the first answer got lost. If both arrive at the same moment, both can pass the check "has this guest voted?" before either is stored, and no unique rule in the table stops the second one. So there are four safeguards:
 
-1. The site sends one request per confirmation.
+1. The site sends each choice once, when the guest confirms all of them, and three at a time.
 2. The Vote workflow looks for an earlier vote before it stores one.
 3. After storing, it reads the votes again. The row with the lowest `id` for this guest and contest is the vote. If that is not the row just stored, it answers `already_voted`.
 4. The extra row can stay in the table. The Votes endpoint returns it, and the site counts only the first row per guest and contest.
@@ -220,7 +221,7 @@ These errors can come from more than one endpoint:
 | `now` | string | The time in N8N when it answers, in UTC. See [Closing time](#closing-time-and-time-zone) |
 | `guest` | object | `id` and `firstName`. Never the phone number |
 | `event` | object | `id`, `title` and `closesAt` |
-| `contests` | list | By `position`. Each has `id`, `title`, `description` (`null` if there is none) and `nominees` |
+| `contests` | list | By `position`. Each has `id`, `title`, `subtitle` and `description` (`null` if there is none) and `nominees` |
 | `contests[].nominees` | list | By `position`. Each has `id`, `name`, `photoUrl` and `text` (`null` if there is none) |
 | `votes` | list | One entry per contest this guest has voted in: `contestId` and `nomineeId`. Empty list if none |
 
@@ -255,6 +256,7 @@ Response, status `200`:
     {
       "id": "exemplo-risada",
       "title": "Melhor Risada",
+      "subtitle": "O Alto-Falante",
       "description": "Contagia a sala inteira",
       "nominees": [
         {
@@ -274,6 +276,7 @@ Response, status `200`:
     {
       "id": "exemplo-atraso",
       "title": "Maior Atraso",
+      "subtitle": null,
       "description": null,
       "nominees": [
         {
@@ -375,6 +378,7 @@ return reply(200, {
   contests: contests.map((contest) => ({
     id: text(contest.contest_id),
     title: text(contest.title),
+    subtitle: text(contest.subtitle) || null,
     description: text(contest.description) || null,
     nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
       .sort(byPosition)
@@ -719,6 +723,7 @@ Response, status `200`:
     {
       "id": "fechado-foto",
       "title": "Melhor Foto",
+      "subtitle": null,
       "description": null,
       "nominees": [
         {
@@ -803,6 +808,7 @@ return reply(200, {
     .map((contest) => ({
       id: text(contest.contest_id),
       title: text(contest.title),
+      subtitle: text(contest.subtitle) || null,
       description: text(contest.description) || null,
       nominees: rows('Nominees').filter((row) => text(row.contest_id) === text(contest.contest_id))
         .sort(byPosition)
@@ -944,11 +950,11 @@ Load these rows to try the examples, and delete them afterwards. `active` is `fa
 
 `contests`
 
-| contest_id | event_id | title | description | position |
-| :-- | :-- | :-- | :-- | :-- |
-| exemplo-risada | exemplo | Melhor Risada | Contagia a sala inteira | 1 |
-| exemplo-atraso | exemplo | Maior Atraso | | 2 |
-| fechado-foto | exemplo-fechado | Melhor Foto | | 1 |
+| contest_id | event_id | title | subtitle | description | position |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| exemplo-risada | exemplo | Melhor Risada | O Alto-Falante | Contagia a sala inteira | 1 |
+| exemplo-atraso | exemplo | Maior Atraso | | | 2 |
+| fechado-foto | exemplo-fechado | Melhor Foto | | | 1 |
 
 `nominees`
 
@@ -1007,10 +1013,10 @@ Its data is the [Example data](#example-data) above, plus an active event, `gala
 | :-- | :-- |
 | A guest with no votes yet | `11900000001` (Ana) |
 | A guest with some votes | `11900000002` (Bruno) |
-| A tie (9, 9, 6 and 4 votes) | contest `gala-risada` |
-| Fewer than three nominees with votes | contest `gala-atraso` |
+| Two winners (9, 9, 6 and 4 votes) | contest `gala-risada` |
+| Fewer than four nominees | contest `gala-atraso` |
 | No votes | contest `gala-karaoke` |
-| Eight nominees, a repeated vote, and a photo that does not load (the Show asks what to do about it) | contest `gala-churrasco` |
+| Eight nominees, of which the Show presents four, a repeated vote, and a photo that does not load (the Show asks what to do about it) | contest `gala-churrasco` |
 | A closed event | `?event=exemplo-fechado` |
 
 To simulate trouble from the start, in every endpoint:

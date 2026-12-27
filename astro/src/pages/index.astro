@@ -66,50 +66,81 @@ const stepTitle = 'text-4xl outline-none sm:text-5xl';
         <p class="mt-4 text-lg wrap-anywhere text-ink-muted">Olá, <span data-guest-name class="text-ink"></span>!</p>
         <button type="button" data-action="change-number" class="min-h-11 cursor-pointer text-primary underline underline-offset-4">Mudar o número</button>
       </header>
-      <p data-progress role="status" class="sticky top-0 z-10 -mx-5 mt-4 border-b border-hairline bg-surface px-5 py-3 text-center text-lg font-bold text-primary empty:hidden"></p>
-      <div data-contests class="mt-8 flex flex-col gap-12"></div>
+      <p data-instructions class="mt-6 text-center text-lg">Escolha um nome em cada categoria. No final, envie todos os votos de uma vez.</p>
+      <div data-contests class="mt-8 flex flex-col gap-10"></div>
+      <div class="sticky bottom-0 z-10 -mx-5 mt-10 border-t border-hairline bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center">
+        <p data-progress role="status" class="text-lg font-bold text-primary"></p>
+        <button type="button" data-review data-action="review" class:list={[primaryButton, 'mt-3']}></button>
+      </div>
     </section>
   </main>
 
-  <dialog data-vote-dialog aria-labelledby="vote-title" aria-describedby="vote-text" class="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-primary bg-surface-alt p-6 text-center text-ink backdrop:bg-surface/85">
-    <p data-vote-contest class="wrap-anywhere text-ink-muted"></p>
+  {/* The names of one Contest. It fills a phone's screen, so the list stays in reach above the keyboard. */}
+  <dialog data-picker aria-labelledby="picker-title" class="m-auto h-dvh max-h-none w-full max-w-xl bg-surface p-0 text-ink backdrop:bg-surface/85 sm:h-[min(48rem,90dvh)] sm:rounded-lg sm:border sm:border-primary">
+    <div class="flex h-full flex-col">
+      <div class="border-b border-hairline px-5 pt-5 pb-4">
+        <div class="flex items-start justify-between gap-4">
+          {/* The title takes the focus, so that the keyboard does not cover the names. */}
+          <h2 data-picker-title id="picker-title" tabindex="-1" autofocus class="text-2xl wrap-anywhere text-primary outline-none"></h2>
+          <button type="button" data-action="close-picker" class="min-h-11 shrink-0 cursor-pointer px-2 text-primary underline underline-offset-4">Voltar</button>
+        </div>
+        <p data-picker-subtitle class="font-bold wrap-anywhere"></p>
+        <label for="picker-search" class="sr-only">Buscar nome</label>
+        <input
+          data-picker-search
+          id="picker-search"
+          type="search"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          placeholder="Buscar nome"
+          class="mt-3 block min-h-12 w-full rounded-lg border border-ink-muted bg-surface-alt px-4 text-lg placeholder:text-ink-muted"
+        />
+      </div>
+      <p data-picker-empty role="status" class="px-5 pt-5 text-lg text-ink-muted empty:hidden"></p>
+      {/* role: Safari does not announce a list without bullets as a list. */}
+      <ul data-picker-names role="list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></ul>
+      <div data-picker-clear class="border-t border-hairline px-5 py-3">
+        <button type="button" data-action="clear-choice" class={secondaryButton}>Tirar minha escolha</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog data-submit-dialog aria-labelledby="submit-title" aria-describedby="submit-text" class="m-auto w-[calc(100%-2.5rem)] max-w-md rounded-lg border border-primary bg-surface-alt p-6 text-center text-ink backdrop:bg-surface/85">
     {/* The title takes the focus, so that Enter does not confirm by accident. */}
-    <h2 data-vote-title id="vote-title" tabindex="-1" autofocus class="mt-2 text-3xl wrap-anywhere text-primary outline-none"></h2>
-    <p data-vote-text id="vote-text" role="status" class="mt-4 text-lg"></p>
+    <h2 data-submit-title id="submit-title" tabindex="-1" autofocus class="text-3xl wrap-anywhere text-primary outline-none"></h2>
+    <p data-submit-text id="submit-text" role="status" class="mt-4 text-lg"></p>
     <div class="mt-8 flex flex-col gap-4">
-      <button type="button" data-vote-send data-action="send-vote" class:list={[primaryButton, 'aria-disabled:cursor-default aria-disabled:opacity-70']}></button>
-      <button type="button" data-vote-reload data-action="retry" class={primaryButton}>Recarregar a votação</button>
-      <button type="button" data-vote-cancel data-action="cancel-vote" class={secondaryButton}></button>
+      <button type="button" data-submit-send data-action="send" class:list={[primaryButton, 'aria-disabled:cursor-default aria-disabled:opacity-70']}></button>
+      <button type="button" data-submit-reload data-action="retry" class={primaryButton}>Recarregar a votação</button>
+      <button type="button" data-submit-cancel data-action="cancel" class={secondaryButton}></button>
     </div>
   </dialog>
 
   <template data-contest>
     <section>
-      <h2 data-contest-title tabindex="-1" class="scroll-mt-20 outline-none border-b border-hairline pb-3 text-3xl wrap-anywhere text-primary"></h2>
-      <p data-contest-description class="mt-3 text-lg wrap-anywhere"></p>
-      <p data-contest-voted class="mt-3 text-ink-muted">Você já votou nesta categoria.</p>
-      <p data-contest-earlier class="mt-3">Você já tinha votado nesta categoria, talvez em outro aparelho. Vale o primeiro voto, e o novo não foi registrado.</p>
-      {/* role: Safari does not announce a list without bullets as a list. */}
-      <ul data-nominees role="list" class="mt-4 grid grid-cols-2 gap-3"></ul>
+      <h2 data-contest-title tabindex="-1" class="text-2xl wrap-anywhere text-primary outline-none"></h2>
+      <p data-contest-subtitle class="mt-1 text-lg font-bold wrap-anywhere"></p>
+      <p data-contest-description class="mt-1 wrap-anywhere text-ink-muted"></p>
+      <button type="button" data-contest-choose class="mt-3 flex min-h-13 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-ink-muted bg-surface-alt px-4 py-2 text-left text-lg hover:border-primary data-chosen:border-2 data-chosen:border-primary data-chosen:font-bold">
+        <span data-contest-choice class="min-w-0 wrap-anywhere"></span>
+        <span data-contest-hint class="shrink-0 text-base font-normal text-primary"></span>
+      </button>
+      <p data-contest-result class="mt-3 text-lg font-bold wrap-anywhere"></p>
+      <p data-contest-earlier class="mt-2">Você já tinha votado nesta categoria, talvez em outro aparelho. Vale o primeiro voto, e o novo não foi registrado.</p>
     </section>
   </template>
 
-  <template data-nominee>
-    <li class="relative flex flex-col overflow-hidden rounded-lg border-2 border-transparent bg-surface-alt data-chosen:border-primary">
-      <div class="relative aspect-square">
-        <span data-nominee-initial aria-hidden="true" class="absolute inset-0 flex items-center justify-center font-heading text-6xl text-primary"></span>
-        {/* alt is empty because the name is right below. */}
-        <img data-nominee-photo alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover" />
-      </div>
-      <div class="flex flex-1 flex-col p-3">
-        <h3 data-nominee-name class="text-xl wrap-anywhere"></h3>
-        <p data-nominee-text class="mt-1 wrap-anywhere text-ink-muted"></p>
-        <p data-nominee-choice class="mt-2 font-bold text-primary"><span aria-hidden="true">✓ </span>Seu voto</p>
-        <div class="mt-auto pt-3">
-          {/* Its ::after covers the card, so a tap anywhere on it counts. */}
-          <button type="button" data-nominee-vote class="min-h-11 w-full cursor-pointer rounded-lg border border-primary px-3 font-bold text-primary after:absolute after:inset-0 after:content-['']">Votar</button>
-        </div>
-      </div>
+  <template data-name>
+    <li>
+      <button type="button" class="flex min-h-13 w-full cursor-pointer items-center justify-between gap-3 border-b border-hairline px-5 py-2 text-left text-lg -outline-offset-2 hover:bg-surface-alt aria-pressed:bg-surface-alt aria-pressed:font-bold aria-pressed:text-primary">
+        <span class="min-w-0">
+          <span data-name-name class="block wrap-anywhere"></span>
+          <span data-name-text class="block text-base font-normal wrap-anywhere text-ink-muted"></span>
+        </span>
+        <span data-name-check aria-hidden="true">✓</span>
+      </button>
     </li>
   </template>
 

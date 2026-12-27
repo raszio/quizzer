@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { fakeStorage } from '../testing/fake-storage.ts';
 import { resultStore } from './results.ts';
 
-const ana = { places: [{ place: 1 as const, votes: 5, nomineeIds: ['ana'] }] };
-const bia = { places: [{ place: 1 as const, votes: 6, nomineeIds: ['bia'] }], staleSince: 1_000_000 };
+const ana = { finalistIds: ['ana', 'bia'], winnerIds: ['ana'], votes: 5 };
+const bia = { finalistIds: ['ana', 'bia'], winnerIds: ['bia'], votes: 6, staleSince: 1_000_000 };
 
-test('a kept result is found again, with the age of its Votes, also one without Places', () => {
+const nobody = { finalistIds: ['ana', 'bia'], winnerIds: [], votes: 0 };
+
+test('a kept result is found again, with the age of its Votes, also one without a Winner', () => {
   const storage = fakeStorage();
   resultStore(storage, 'gala').keep('risada', bia);
-  resultStore(storage, 'gala').keep('karaoke', { places: [] });
-  assert.deepEqual(resultStore(storage, 'gala').load(), { risada: bia, karaoke: { places: [] } });
+  resultStore(storage, 'gala').keep('karaoke', nobody);
+  assert.deepEqual(resultStore(storage, 'gala').load(), { risada: bia, karaoke: nobody });
 });
 
 test('the first result of a Contest stays, whatever comes later', () => {

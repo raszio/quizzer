@@ -7,7 +7,7 @@ The site of GG Awards 2026, a live awards night for about 30 friends on New Year
 
 It is a static site built with [Astro](https://astro.build) and Tailwind CSS v4, published on Netlify at `awards.davi.dev.br` ([Deployment](#deployment)). The data (events, contests, nominees, guests and votes) lives in N8N, and the browser calls N8N directly, with no server of our own in between ([ADR 0013](docs/adr/0013-browser-calls-n8n-directly.md)).
 
-On `/`, guests identify themselves, see the contests and cast their votes. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Place are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
+On `/`, guests identify themselves, choose a name in each contest from a list they can search, and send all their votes at the end. Until then the choices are kept only on their phone. On `/show`, the host presents each contest and reveals its results. What is still to be built is in the [open issues](https://github.com/raszio/quizzer/issues). Terms such as Contest, Reveal and Finalist are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).
 
 > **This repository is public.** Never commit names, phone numbers, passwords or the real N8N address. Use invented data and `example.com` addresses. One exception: the owner's first name in the site's text "fale com o Davi", which tells guests whom to ask.
 
@@ -43,9 +43,15 @@ Open `/show` on the computer connected to the projector and type the password. `
 
 A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
 
-Moving on from a contest's nominees counts its votes and starts the reveal. Once counted, a result is fixed in that browser, even if the tab is closed: later votes do not change it.
+Each contest has three screens:
 
-The Show reads the votes every minute and keeps the last good copy in the browser. The nominees screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the nominees stay on the screen; move on again to retry.
+1. The title, subtitle and description, with the QR code to vote.
+2. Four nominees: those with the most votes, in the contest's own order. If fewer than four have votes, others are chosen at random. A tie for the last place is also decided at random.
+3. The winner, or all of them after a tie.
+
+Moving on from a contest's title counts its votes and starts the reveal, so later votes in that contest no longer count. Once counted, a result, with its four nominees, is fixed in that browser, even if the tab is closed.
+
+The Show reads the votes every minute and keeps the last good copy in the browser. The title screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the title stays on the screen; move on again to retry.
 
 A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of guests who have voted, or the result on the screen, comes from the votes as they were at that time.
 

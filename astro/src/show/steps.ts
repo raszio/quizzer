@@ -1,14 +1,13 @@
 // The order of the Show's screens.
 import type { Contest } from '../n8n/client.ts';
-import type { Place } from './places.ts';
-import type { Results } from './results.ts';
+import type { ContestResult, Results } from './results.ts';
 
 /** `id` stays the same when steps are added elsewhere, so it can be stored. */
 export type Step = { id: string } & (
   | { kind: 'opening' }
   | { kind: 'title'; contest: Contest }
-  | { kind: 'nominees'; contest: Contest }
-  | { kind: 'place'; contest: Contest; result: Place }
+  | { kind: 'nominees'; contest: Contest; result: ContestResult }
+  | { kind: 'winner'; contest: Contest; result: ContestResult }
   | { kind: 'no-votes'; contest: Contest }
   | { kind: 'closing' }
 );
@@ -16,20 +15,23 @@ export type Step = { id: string } & (
 /** 1 goes forward, -1 goes back. */
 export type Direction = 1 | -1;
 
-/** Without `places` the Votes are not counted yet, so the steps end at the Nominees. */
-function contestSteps(contest: Contest, places: Place[] | undefined): Step[] {
+/** Without a `result` the Votes are not counted yet, so there is only the title. */
+function contestSteps(contest: Contest, result: ContestResult | undefined): Step[] {
+  const title: Step = { id: `title:${contest.id}`, kind: 'title', contest };
+  if (!result) return [title];
   return [
-    { id: `title:${contest.id}`, kind: 'title', contest },
-    { id: `nominees:${contest.id}`, kind: 'nominees', contest },
-    ...(places ?? []).map((result): Step => ({ id: `place-${result.place}:${contest.id}`, kind: 'place', contest, result })),
-    ...(places?.length === 0 ? [{ id: `no-votes:${contest.id}`, kind: 'no-votes', contest } as const] : []),
+    title,
+    { id: `nominees:${contest.id}`, kind: 'nominees', contest, result },
+    result.winnerIds.length
+      ? { id: `winner:${contest.id}`, kind: 'winner', contest, result }
+      : { id: `no-votes:${contest.id}`, kind: 'no-votes', contest },
   ];
 }
 
 export function buildSteps(contests: Contest[], results: Results): Step[] {
   return [
     { id: 'opening', kind: 'opening' },
-    ...contests.flatMap((contest) => contestSteps(contest, results[contest.id]?.places)),
+    ...contests.flatMap((contest) => contestSteps(contest, results[contest.id])),
     { id: 'closing', kind: 'closing' },
   ];
 }

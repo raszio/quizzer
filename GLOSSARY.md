@@ -12,13 +12,13 @@ _Avoid_: edition, ceremony, party
 In Portuguese: Evento.
 
 **Contest**:
-One award of an **Event**, with a title and an optional short description, which **Guests** decide by choosing one of its **Nominees**.
+One award of an **Event**, with a title and an optional subtitle and short description, which **Guests** decide by choosing one of its **Nominees**.
 _Avoid_: category, award, poll
 In Portuguese: Categoria.
 
 **Nominee**:
 One of the candidates of a **Contest**, with a name, a photo and an optional short text. A Nominee can also be a **Guest**.
-_Avoid_: candidate, option, finalist
+_Avoid_: candidate, option
 In Portuguese: Indicado.
 
 ### People
@@ -35,6 +35,11 @@ In Portuguese: Apresentador.
 
 ### Voting and results
 
+**Choice**:
+The **Nominee** a **Guest** has picked in a **Contest** but not sent yet. It is kept on the Guest's phone, can be changed, and does not count; sending it makes it a **Vote**.
+_Avoid_: draft, selection, pending vote
+In Portuguese: Escolha.
+
 **Vote**:
 A **Guest**'s final choice of one **Nominee** in one **Contest**. It cannot be changed, and each Guest has one per Contest.
 _Avoid_: ballot, answer, pick
@@ -46,11 +51,16 @@ _Avoid_: slideshow, presentation, ceremony
 In Portuguese: Apresentação.
 
 **Reveal**:
-The part of the **Show** that announces a **Contest**'s **Places**, one at a time from 3rd to 1st. Its result is fixed once it starts.
+The part of the **Show** that presents a **Contest**'s **Finalists** and then its **Winner**. Its result is fixed once it starts.
 _Avoid_: results, announcement, countdown
 In Portuguese: Revelação.
 
-**Place**:
-A position from 1st to 3rd in a **Contest**, given by distinct **Vote** counts: **Nominees** with the same count share a Place, and a Nominee with no Votes has none.
-_Avoid_: rank, position, winner (only 1st Place wins)
-In Portuguese: Lugar.
+**Finalist**:
+One of the four **Nominees** of a **Contest** with the most **Votes**, shown before the **Winner**. Chance decides between equal counts, so it also fills the places left when fewer than four have Votes. Every Winner is a Finalist, even when that makes more than four.
+_Avoid_: runner-up, place, rank
+In Portuguese: Indicado, as the Show calls them.
+
+**Winner**:
+The **Nominee** with the most **Votes** in a **Contest**. Nominees who share the highest count all win; a Contest without Votes has no Winner.
+_Avoid_: 1st place, champion
+In Portuguese: Vencedor.
