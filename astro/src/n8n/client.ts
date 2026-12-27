@@ -47,6 +47,8 @@ export interface ShowData {
   /** In the order to show them. */
   contests: Contest[];
   guestCount: number;
+  /** Without their IDs, which the Votes carry. Missing when the workflow in N8N is older than this field. */
+  guestNames?: string[];
 }
 
 export interface VoteRow extends Vote {
@@ -170,7 +172,8 @@ export function createN8nClient(baseUrl: string | undefined): N8nClient {
     },
 
     show: (request, options = {}) => call('awards-show', request, options,
-      (body) => hasContests(body) && typeof body.guestCount === 'number',
+      (body) => hasContests(body) && typeof body.guestCount === 'number'
+        && (body.guestNames === undefined || (Array.isArray(body.guestNames) && body.guestNames.every((name) => typeof name === 'string'))),
       { wrong_password: always }),
 
     votes: (request, options = {}) => call('awards-votes', request, options,

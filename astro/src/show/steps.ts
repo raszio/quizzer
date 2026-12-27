@@ -1,5 +1,5 @@
 // The order of the Show's screens.
-import type { Contest } from '../n8n/client.ts';
+import type { Contest, Nominee, ShowData } from '../n8n/client.ts';
 import type { ContestResult, Results } from './results.ts';
 
 /** A Contest with its Winners, as the gallery shows them. */
@@ -8,9 +8,16 @@ export interface ContestWinners {
   winnerIds: string[];
 }
 
+/** A Guest, with the Nominee who is the same person, if there is one. */
+export interface PresentedGuest {
+  name: string;
+  nominee: Nominee | undefined;
+}
+
 /** `id` stays the same when steps are added elsewhere, so it can be stored. */
 export type Step = { id: string } & (
   | { kind: 'opening' }
+  | { kind: 'guests'; guests: PresentedGuest[] }
   | { kind: 'title'; contest: Contest }
   | { kind: 'nominees'; contest: Contest; result: ContestResult }
   | { kind: 'envelope'; contest: Contest; result: ContestResult }
@@ -38,12 +45,23 @@ function contestSteps(contest: Contest, result: ContestResult | undefined): Step
   ];
 }
 
-export function buildSteps(contests: Contest[], results: Results): Step[] {
+/** In alphabetical order. Only the name tells which Nominee a Guest is. */
+function presentGuests({ contests, guestNames = [] }: Pick<ShowData, 'contests' | 'guestNames'>): PresentedGuest[] {
+  const nominees = contests.flatMap((contest) => contest.nominees);
+  return [...guestNames]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .map((name) => ({ name, nominee: nominees.find((nominee) => nominee.name === name) }));
+}
+
+export function buildSteps(data: Pick<ShowData, 'contests' | 'guestNames'>, results: Results): Step[] {
+  const { contests } = data;
+  const guests = presentGuests(data);
   const winners = contests
     .map((contest) => ({ contest, winnerIds: results[contest.id]?.winnerIds ?? [] }))
     .filter(({ winnerIds }) => winnerIds.length);
   return [
     { id: 'opening', kind: 'opening' },
+    ...(guests.length ? [{ id: 'guests', kind: 'guests', guests } as const] : []),
     ...contests.flatMap((contest) => contestSteps(contest, results[contest.id])),
     ...(winners.length ? [{ id: 'gallery', kind: 'gallery', winners } as const] : []),
     { id: 'closing', kind: 'closing' },

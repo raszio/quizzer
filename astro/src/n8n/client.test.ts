@@ -98,6 +98,7 @@ test('the Host gets the Contests, the number of Guests and the Votes', async () 
   const show = await n8n.show({ password: PASSWORD });
   assert.ok(show.ok);
   assert.equal(show.data.guestCount, 30);
+  assert.equal(show.data.guestNames?.length, 30);
   assert.equal(show.data.contests.length, 4);
   const votes = await n8n.votes({ password: PASSWORD, eventId: show.data.event.id });
   assert.ok(votes.ok);

@@ -4,7 +4,7 @@ import type { Contest, Nominee, ShowData } from '../n8n/client.ts';
 import { initialOf } from '../text.ts';
 import type { ContestResult } from './results.ts';
 import { standingOf } from './standing.ts';
-import type { ContestWinners, Step } from './steps.ts';
+import type { ContestWinners, PresentedGuest, Step } from './steps.ts';
 
 export interface ScreenContext {
   data: ShowData;
@@ -53,10 +53,12 @@ const numberOf = (contest: Contest, { contests }: ShowData) =>
   `Categoria ${twoDigits(contests.indexOf(contest) + 1)} de ${twoDigits(contests.length)}`;
 
 function photoOf(nominee: Nominee, photos: Photos): HTMLElement {
-  const photo = photos.get(nominee.id);
-  if (photo) return photo;
+  return photos.get(nominee.id) ?? substituteFor(nominee.name);
+}
+
+function substituteFor(name: string): HTMLElement {
   const substitute = fromTemplate('substitute');
-  slot(substitute, 'initial').textContent = initialOf(nominee.name);
+  slot(substitute, 'initial').textContent = initialOf(name);
   return substitute;
 }
 
@@ -83,6 +85,29 @@ function drawCards(list: HTMLElement, cards: Card[], photos: Photos) {
     // Centre the last row: each empty place moves it by half a column.
     if (rows > 1 && i === cards.length - inLastRow) card.style.gridColumn = `${columns - inLastRow + 1} / span 2`;
     return card;
+  }));
+}
+
+/** The number of rows that gives the largest photos. In rem, for a 16:9 screen; `.guests` in show.astro works out the exact size. */
+function rowsFor(count: number): number {
+  const [width, height, gap, name] = [91, 37.5, 1.25, 2.5];
+  const photoSize = (rows: number) => Math.min((width + gap) / Math.ceil(count / rows) - gap, (height + gap) / rows - gap - name);
+  let best = 1;
+  for (let rows = 2; rows <= count; rows++) if (photoSize(rows) > photoSize(best)) best = rows;
+  return best;
+}
+
+function drawGuests(list: HTMLElement, guests: PresentedGuest[], photos: Photos) {
+  const rows = rowsFor(guests.length);
+  list.style.setProperty('--rows', String(rows));
+  list.style.setProperty('--columns', String(Math.ceil(guests.length / rows)));
+  list.append(...guests.map(({ name, nominee }, i) => {
+    const item = fromTemplate('guest');
+    slot(item, 'photo').append(nominee ? photoOf(nominee, photos) : substituteFor(name));
+    slot(item, 'name').textContent = name;
+    // Faster than for Nominees, because there are many more.
+    item.style.setProperty('--order', String(i / 2));
+    return item;
   }));
 }
 
@@ -124,6 +149,10 @@ export function drawScreen(step: Step, { data, photos }: ScreenContext): HTMLEle
     case 'opening':
     case 'closing':
       slot(screen, 'event').textContent = data.event.title;
+      break;
+    case 'guests':
+      slot(screen, 'event').textContent = data.event.title;
+      drawGuests(slot(screen, 'guests'), step.guests, photos);
       break;
     case 'title':
       slot(screen, 'number').textContent = numberOf(step.contest, data);
@@ -177,6 +206,7 @@ export function drawScreen(step: Step, { data, photos }: ScreenContext): HTMLEle
 function placeOf(step: Step, data: ShowData): string {
   switch (step.kind) {
     case 'opening': return 'Cerimônia ao vivo';
+    case 'guests': return 'Os convidados';
     case 'gallery': return 'Galeria dos vencedores';
     case 'closing': return 'Encerramento';
     default: return `${numberOf(step.contest, data)} · ${step.contest.title}`;

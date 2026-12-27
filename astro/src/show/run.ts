@@ -30,7 +30,7 @@ export interface RunOptions {
 
 export function runShow({ data, copy, results, session, onStep, onNotice }: RunOptions) {
   /** A Contest gets its Reveal's steps once its Votes are counted. */
-  const steps = () => buildSteps(data.contests, results.load());
+  const steps = () => buildSteps(data, results.load());
   let current = resumeAt(steps(), session.load().stepId);
   let counting = false;
 

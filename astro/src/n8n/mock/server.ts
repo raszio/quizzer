@@ -111,8 +111,8 @@ const handlers: Record<Endpoint, (body: Request, context: Context) => Answer> = 
     const event = findEvent(context.tables, text(body.eventId));
     if (!event) return refuse(404, 'event_not_found');
     if (event.show_password !== password) return refuse(401, 'wrong_password');
-    const guestCount = context.tables.guests.filter((g) => g.event_id === event.event_id).length;
-    return ok({ ...eventWithContests(context, event), guestCount });
+    const guestNames = context.tables.guests.filter((g) => g.event_id === event.event_id).map((g) => g.first_name);
+    return ok({ ...eventWithContests(context, event), guestCount: guestNames.length, guestNames });
   },
 
   votes(body, { tables }) {

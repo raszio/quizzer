@@ -14,7 +14,7 @@ Statements about how N8N behaves carry a mark: **[docs]** is in the N8N document
 | :-- | :-- | :-- | :-- |
 | Identify | `POST {base}/awards-identify` | voting page | Who is this guest, what can they vote in, what have they voted for |
 | Vote | `POST {base}/awards-vote` | voting page | Store all votes of a guest, sent together |
-| Show | `POST {base}/awards-show` | the Show | Contests, nominees and number of guests |
+| Show | `POST {base}/awards-show` | the Show | Contests, nominees, and the number and names of the guests |
 | Votes | `POST {base}/awards-votes` | the Show | Every vote, one row each, without names |
 
 `{base}` is one setting of the site, `PUBLIC_N8N_BASE_URL`. It includes `/webhook`, for example `https://n8n.example.com/webhook`.
@@ -766,6 +766,9 @@ return [{ json: { status: 200, response: single ? complete[0] : { results: compl
 | `event` | object | Same as in Identify. Never the password |
 | `contests` | list | Same as in Identify |
 | `guestCount` | number | How many guests this event has |
+| `guestNames` | list | The `first_name` of each guest of this event. Never with their IDs: Votes returns those, and nobody may learn who voted for whom |
+
+The Show presents all guests after its opening screen. Guests have no photo of their own: the site uses the photo of the nominee whose `name` is exactly the guest's `first_name`, and the initial of the name when there is none. Without `guestNames`, the Show leaves that screen out.
 
 | Status | `error` | When |
 | :-- | :-- | :-- |
@@ -809,7 +812,8 @@ Response, status `200`:
       ]
     }
   ],
-  "guestCount": 1
+  "guestCount": 1,
+  "guestNames": ["Ana"]
 }
 ```
 
@@ -874,6 +878,7 @@ const event = rows('Events').find((row) =>
   eventId ? text(row.event_id) === eventId : text(row.active) === 'true');
 if (!event) return reply(404, { error: 'event_not_found' });
 if (text(event.show_password) !== password) return reply(401, { error: 'wrong_password' });
+const guests = rows('Guests').filter((row) => text(row.event_id) === text(event.event_id));
 
 return reply(200, {
   now: new Date().toISOString(),
@@ -890,7 +895,8 @@ return reply(200, {
           id: text(row.nominee_id), name: text(row.name), photoUrl: text(row.photo_url), text: text(row.text) || null,
         })),
     })),
-  guestCount: rows('Guests').filter((row) => text(row.event_id) === text(event.event_id)).length,
+  guestCount: guests.length,
+  guestNames: guests.map((row) => text(row.first_name)),
 });
 ```
 

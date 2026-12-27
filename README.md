@@ -43,6 +43,8 @@ Open `/show` on the computer connected to the projector and type the password. `
 
 A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
 
+After the opening screen comes one with the photos and names of all guests, in alphabetical order. A guest's photo is that of the nominee with exactly the same name; without one, the initial appears.
+
 Each contest has four screens:
 
 1. The title, subtitle and description, with how many guests have voted.

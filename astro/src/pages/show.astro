@@ -97,6 +97,28 @@ const sparks = [
     </section>
   </template>
 
+  <template data-screen="guests">
+    <section class="flex h-full flex-col px-8 pt-6 pb-7">
+      <div class="flex shrink-0 items-end justify-between gap-10 border-b border-hairline pb-4">
+        <div class="min-w-0">
+          <p class="ticker line-clamp-1 text-xl"><span data-slot="event"></span> · Boas-vindas</p>
+          <h1 class="pb-1 text-6xl leading-[1.15]">Os convidados da noite</h1>
+        </div>
+        <button type="button" class="primary-button flex shrink-0 items-center gap-3 text-xl">Ir para as categorias <Arrow /></button>
+      </div>
+      <div class="nominees-area mt-5 min-h-0 flex-1">
+        <ul class="guests" data-slot="guests"></ul>
+      </div>
+    </section>
+  </template>
+
+  <template data-screen="guest">
+    <li class="guest enter">
+      <div class="photo flex overflow-hidden rounded-xl border border-primary/40 bg-surface-raised" data-slot="photo"></div>
+      <p class="mt-1 truncate text-center font-heading text-2xl leading-tight font-semibold lining-nums" data-slot="name"></p>
+    </li>
+  </template>
+
   <template data-screen="title">
     <section class="flex h-full flex-col items-center justify-center px-12 py-8 text-center">
       <Trophy id="title-trophy" class="enter h-52 min-h-0 drop-shadow-2xl drop-shadow-primary/30" />
@@ -324,6 +346,36 @@ const sparks = [
     border-radius: var(--radius-xl);
     background: var(--color-surface-alt);
     box-shadow: inset 0 0 0 1px var(--color-hairline);
+  }
+
+  /* All Guests at once: as large as fits in the rows and columns, with a shorter last row in the middle. */
+  .guests {
+    --gap: 1.25rem;
+    --name: 2.5rem;
+    --photo: min(
+      20rem,
+      (100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns),
+      (100cqh - var(--gap) * (var(--rows) - 1)) / var(--rows) - var(--name)
+    );
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    height: 100%;
+    /* One pixel more, so that rounding does not move a photo to the next row. */
+    max-width: calc(var(--photo) * var(--columns) + var(--gap) * (var(--columns) - 1) + 1px);
+    margin-inline: auto;
+    justify-content: center;
+    align-content: center;
+  }
+
+  .guest {
+    width: var(--photo);
+    height: calc(var(--photo) + var(--name));
+  }
+
+  .guest .photo {
+    width: 100%;
+    height: var(--photo);
   }
 
   /* As large as the stage allows. */
