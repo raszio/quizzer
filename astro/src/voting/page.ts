@@ -3,7 +3,7 @@
 import { eventIdIn } from '../address.ts';
 import { n8n, type Contest, type Nominee, type Vote } from '../n8n';
 import { jsonStore } from '../storage.ts';
-import { matchesSearch, setText } from '../text.ts';
+import { matchesSearch, setText, sortByName } from '../text.ts';
 import { createSession, type Draft, type DraftMemory, type PhoneMemory, type Submission, type View } from './session.ts';
 
 const PHONE_PROBLEMS = {
@@ -150,7 +150,7 @@ function openPicker(contest: Contest) {
   part(picker, 'picker-title').textContent = contest.title;
   setOptional(part(picker, 'picker-subtitle'), contest.subtitle);
   part(picker, 'picker-clear').hidden = !chosen;
-  part(picker, 'picker-names').replaceChildren(...contest.nominees.map((nominee) => drawName(contest, nominee, nominee.id === chosen)));
+  part(picker, 'picker-names').replaceChildren(...sortByName(contest.nominees).map((nominee) => drawName(contest, nominee, nominee.id === chosen)));
   search.value = '';
   filterNames();
   picker.showModal();
@@ -176,11 +176,14 @@ function pick(contest: Contest, nomineeId: string | null) {
 }
 
 function filterNames() {
+  const names = part(picker, 'picker-names');
   let found = 0;
-  for (const item of part(picker, 'picker-names').querySelectorAll<HTMLElement>('[data-nominee]')) {
+  for (const item of names.querySelectorAll<HTMLElement>('[data-nominee]')) {
     item.hidden = !matchesSearch(item.dataset.nominee!, search.value);
     if (!item.hidden) found++;
   }
+  // Two columns, read down the first and then down the second.
+  names.style.setProperty('--rows', String(Math.max(1, Math.ceil(found / 2))));
   setText(part(picker, 'picker-empty'), found ? '' : 'Nenhum nome encontrado.');
 }
 

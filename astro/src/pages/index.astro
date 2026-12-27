@@ -114,10 +114,10 @@ const field = 'block w-full rounded-md border border-control px-4 placeholder:te
   {/* The names of one Contest. It fills a phone's screen, so the list stays in reach above the keyboard. */}
   <dialog data-picker aria-labelledby="picker-title" class="m-auto h-dvh max-h-none w-full max-w-xl bg-surface p-0 text-ink backdrop:bg-surface/85 sm:h-[min(48rem,90dvh)] sm:rounded-xl sm:border sm:border-hairline">
     <div class="flex h-full flex-col">
-      <div class="border-b border-hairline px-5 pt-5 pb-4">
+      <div class="border-b border-hairline px-5 pt-3 pb-3">
         <div class="flex items-start justify-between gap-4">
           {/* The title takes the focus, so that the keyboard does not cover the names. */}
-          <h2 data-picker-title id="picker-title" tabindex="-1" autofocus class="text-3xl wrap-anywhere outline-none"></h2>
+          <h2 data-picker-title id="picker-title" tabindex="-1" autofocus class="self-center text-2xl wrap-anywhere outline-none sm:text-3xl"></h2>
           <button type="button" data-action="close-picker" class="min-h-11 shrink-0 cursor-pointer px-2 text-primary underline underline-offset-4">Voltar</button>
         </div>
         <p data-picker-subtitle class="font-medium wrap-anywhere text-primary"></p>
@@ -131,14 +131,15 @@ const field = 'block w-full rounded-md border border-control px-4 placeholder:te
           spellcheck="false"
           enterkeyhint="search"
           placeholder="Buscar nome"
-          class:list={[field, 'mt-3 min-h-12 bg-surface-alt text-lg']}
+          class:list={[field, 'mt-2 min-h-11 bg-surface-alt text-lg']}
         />
       </div>
       <p data-picker-empty role="status" class="px-5 pt-5 text-lg text-ink-muted empty:hidden"></p>
       {/* role: Safari does not announce a list without bullets as a list. */}
-      <ul data-picker-names role="list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain"></ul>
-      <div data-picker-clear class="border-t border-hairline px-5 py-3">
-        <button type="button" data-action="clear-choice" class={secondaryButton}>Tirar minha escolha</button>
+      {/* The rows share the height, so that all names fit on a phone without scrolling. page.ts sets --rows. */}
+      <ul data-picker-names role="list" class="grid min-h-0 flex-1 auto-cols-fr grid-flow-col grid-cols-2 grid-rows-[repeat(var(--rows),minmax(auto,3.5rem))] content-start overflow-y-auto overscroll-contain"></ul>
+      <div data-picker-clear class="border-t border-hairline px-5 text-center">
+        <button type="button" data-action="clear-choice" class="min-h-11 cursor-pointer text-primary underline underline-offset-4">Tirar minha escolha</button>
       </div>
     </div>
   </dialog>
@@ -171,8 +172,8 @@ const field = 'block w-full rounded-md border border-control px-4 placeholder:te
   </template>
 
   <template data-name>
-    <li>
-      <button type="button" class="flex min-h-13 w-full cursor-pointer items-center justify-between gap-3 border-b border-hairline px-5 py-2 text-left text-lg -outline-offset-2 transition-colors hover:bg-surface-alt aria-pressed:bg-surface-raised aria-pressed:font-semibold aria-pressed:text-primary">
+    <li class="min-w-0">
+      <button type="button" class="flex h-full min-h-8 w-full cursor-pointer items-center justify-between gap-2 border-r border-b border-hairline px-4 leading-tight text-left text-lg -outline-offset-2 transition-colors hover:bg-surface-alt aria-pressed:bg-surface-raised aria-pressed:font-semibold aria-pressed:text-primary">
         <span class="min-w-0">
           <span data-name-name class="block wrap-anywhere"></span>
           <span data-name-text class="block text-base font-normal wrap-anywhere text-ink-muted"></span>

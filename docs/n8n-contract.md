@@ -66,7 +66,7 @@ Data tables have no "unique" setting **[source]**, so check uniqueness yourself 
 | `name` | string | Name shown on the site |
 | `photo_url` | string | Public `https://` address of the photo. See [Photos](#photos) |
 | `text` | string | Optional short text. Leave it empty for none |
-| `position` | number | Order in the contest: 1, 2, 3… |
+| `position` | number | Order in the contest: 1, 2, 3… The Show uses it; the voting page lists names alphabetically |
 
 ### `guests`
 
