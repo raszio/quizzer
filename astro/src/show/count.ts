@@ -8,8 +8,8 @@ export interface Outcome {
   finalistIds: string[];
   /** In the Contest's order. More than one after a tie, none without Votes. */
   winnerIds: string[];
-  /** How many Votes each Winner has. */
-  votes: number;
+  /** The Nominees with Votes, highest count first; between equal counts, in the order chance gave. */
+  tally: { nomineeId: string; votes: number }[];
 }
 
 /** The Nominee each Guest chose in the Contest. `rows` are the Event's Votes, oldest first. */
@@ -43,5 +43,6 @@ export function countOutcome(contest: Contest, rows: VoteRow[], random = Math.ra
   const finalists = ranked.slice(0, Math.max(FINALISTS, winners.length));
   const idsOf = (chosen: typeof ranked) =>
     contest.nominees.map(({ id }) => id).filter((id) => chosen.some((nominee) => nominee.id === id));
-  return { finalistIds: idsOf(finalists), winnerIds: idsOf(winners), votes };
+  const tally = ranked.filter((nominee) => nominee.votes > 0).map(({ id, votes }) => ({ nomineeId: id, votes }));
+  return { finalistIds: idsOf(finalists), winnerIds: idsOf(winners), tally };
 }

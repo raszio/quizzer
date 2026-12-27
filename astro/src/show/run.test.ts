@@ -37,10 +37,10 @@ const fail = { ok: false, error: { code: 'unavailable' } } as const;
 test('the Host moves from the opening through the Reveal, and back', async () => {
   const { show, log } = setup();
   assert.equal(show.step().id, 'opening');
-  for (let i = 0; i < 3; i++) await show.move(1);
-  assert.deepEqual(log, ['title:risada', '(counting)', 'nominees:risada', 'winner:risada']);
+  for (let i = 0; i < 4; i++) await show.move(1);
+  assert.deepEqual(log, ['title:risada', '(counting)', 'nominees:risada', 'envelope:risada', 'winner:risada']);
   await show.move(-1);
-  assert.equal(show.step().id, 'nominees:risada');
+  assert.equal(show.step().id, 'envelope:risada');
 });
 
 test('moving at either end does not draw the screen again', async () => {
@@ -52,16 +52,16 @@ test('moving at either end does not draw the screen again', async () => {
 test('a result stays as it was counted, after going back, later Votes, a reload and a closed tab', async () => {
   const local = fakeStorage();
   const first = setup({ local });
-  for (let i = 0; i < 3; i++) await first.show.move(1);
+  for (let i = 0; i < 4; i++) await first.show.move(1);
   const { show } = first.reload();
   assert.equal(show.step().id, 'winner:risada');
 
   const other = setup({ local });
   other.n8n.answer = { ok: true, data: { votes: rows('bia', 'bia', 'bia') } };
-  for (let i = 0; i < 3; i++) await other.show.move(1);
+  for (let i = 0; i < 4; i++) await other.show.move(1);
   const step = other.show.step();
   assert.ok(step.kind === 'winner');
-  assert.deepEqual(step.result, { finalistIds: ['risada-ana', 'risada-bia'], winnerIds: ['risada-ana'], votes: 2 });
+  assert.deepEqual(step.result, { finalistIds: ['risada-ana', 'risada-bia'], winnerIds: ['risada-ana'], tally: [{ nomineeId: 'risada-ana', votes: 2 }, { nomineeId: 'risada-bia', votes: 1 }] });
 });
 
 test('keys pressed while the Votes are counted do nothing', async () => {
@@ -109,8 +109,7 @@ test('a result from an old copy keeps its mark, also after the tab is closed', a
   const other = setup({ local });
   for (let i = 0; i < 2; i++) await other.show.move(1);
   assert.deepEqual(other.show.votes(), { staleSince: NOON });
-  await other.show.move(1);
-  await other.show.move(1);
+  for (let i = 0; i < 3; i++) await other.show.move(1);
   assert.equal(other.show.step().id, 'title:atraso');
   assert.deepEqual(other.show.votes(), { voted: { count: 0, guests: 3 }, staleSince: undefined });
 });
@@ -120,11 +119,11 @@ test('the Show goes on when the browser stores nothing', async () => {
     const { show, copy, n8n } = setup({ local: storage, tab: storage });
     await copy.refresh();
     n8n.answer = fail;
-    for (let i = 0; i < 3; i++) await show.move(1);
+    for (let i = 0; i < 4; i++) await show.move(1);
     assert.equal(show.step().id, 'winner:risada');
     assert.deepEqual(show.votes(), { staleSince: NOON });
     n8n.answer = { ok: true, data: { votes: rows('bia') } };
-    for (let i = 0; i < 2; i++) await show.move(-1);
+    for (let i = 0; i < 3; i++) await show.move(-1);
     assert.equal(show.step().id, 'title:risada');
     await show.move(1);
     assert.equal(show.step().id, 'nominees:risada', 'the result stays');

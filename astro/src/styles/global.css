@@ -2,36 +2,113 @@
 
 /* Role tokens: what pages and components use (bg-surface, text-ink,
    border-hairline, ...). They name a purpose, never a color
-   (docs/adr/0002-brand-tokens-in-site-css.md). The look is a black and gold
-   gala; contrast.test.ts keeps every text role readable on every surface. */
+   (docs/adr/0002-brand-tokens-in-site-css.md). The look is a gala on an
+   obsidian stage, lit in champagne gold; contrast.test.ts keeps every text
+   role readable on every surface. */
+
+/* The site serves its own fonts, Latin characters only. Layout.astro preloads
+   the first two; only the Show uses the others, and loads them before it opens. */
+@font-face {
+  font-family: "Cormorant Garamond Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("../assets/fonts/cormorant-garamond-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("../assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cormorant Garamond Variable";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("../assets/fonts/cormorant-garamond-latin-wght-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("../assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
 
 @theme {
-  /* Gold: titles, buttons, ornaments, focus rings */
-  --color-primary: #D4AF37;
-  --color-primary-hover: #E6C65C;
+  /* Gold: buttons, small titles, ornaments, focus rings */
+  --color-primary: #D9B25F;
+  --color-primary-hover: #E6C782;
+  /* The ends of the metal gradient, in the trophy and in gold-text */
+  --color-primary-bright: #FBF4E4;
+  --color-primary-deep: #9E782B;
   /* Text on a gold fill */
-  --color-on-primary: #14110A;
+  --color-on-primary: #09090C;
 
-  /* Backgrounds: alt is for cards and panels */
-  --color-surface: #0B0A08;
-  --color-surface-alt: #1A1710;
+  /* Backgrounds: alt is for cards and panels, raised for what is chosen in them */
+  --color-surface: #09090C;
+  --color-surface-alt: #111116;
+  --color-surface-raised: #1D1D26;
+  /* The Show's framed stage, and the paper of the envelope on it */
+  --color-stage: #0D0D12;
+  --color-envelope: #1A1713;
+
+  /* The On Air label */
+  --color-live: #C81E3A;
+  --color-on-live: #FBF4E4;
 
   /* Decorative dividers; too faint to be the only edge of a control */
-  --color-hairline: #3A3220;
+  --color-hairline: #28282B;
+  /* The edge of a control */
+  --color-control: #7F7A70;
 
   /* Text */
-  --color-ink: #F5EFE0;
-  --color-ink-muted: #B8AD94;
-  --color-danger: #FF8A80;
+  --color-ink: #F6F3EC;
+  --color-ink-muted: #B5AFA3;
+  --color-danger: #F4879A;
 
-  /* Fonts already on the device, so there is nothing to download. */
-  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: Didot, "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-body: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Cormorant Garamond Variable", Didot, "Bodoni 72", Georgia, "Times New Roman", serif;
+
+  --font-ticker: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* The gold button of the main action. Add its size where it is used. */
 @utility primary-button {
-  @apply cursor-pointer rounded-lg bg-primary px-6 py-3 font-bold text-on-primary hover:bg-primary-hover;
+  @apply cursor-pointer rounded-md bg-primary px-6 py-3 font-semibold text-on-primary transition-colors hover:bg-primary-hover;
+}
+
+/* The outlined button next to it. */
+@utility secondary-button {
+  @apply cursor-pointer rounded-md border border-control px-6 py-3 font-medium text-ink transition-colors hover:border-primary hover:bg-surface-raised;
+}
+
+/* The small gold line above a title. Add its size where it is used. */
+@utility eyebrow {
+  @apply font-medium tracking-[0.18em] text-primary uppercase;
+}
+
+/* The eyebrow of the Show, and its counters: set like a broadcast ticker. */
+@utility ticker {
+  @apply font-ticker font-medium tracking-[0.18em] text-primary uppercase tabular-nums;
+}
+
+/* Large titles in metal gold. */
+@utility gold-text {
+  @apply bg-clip-text text-transparent;
+  background-image: linear-gradient(135deg, var(--color-primary-bright), var(--color-primary-hover) 38%, var(--color-primary) 68%, var(--color-primary-deep));
+}
+
+/* A soft gold light from above. */
+@utility stage-light {
+  background-image: radial-gradient(ellipse 75% 60% at 50% 15%, --alpha(var(--color-primary) / 14%), transparent 68%);
 }
 
 @layer base {
@@ -43,8 +120,9 @@
     @apply font-body text-ink bg-surface antialiased selection:bg-primary selection:text-on-primary;
   }
 
+  /* lining-nums: the font's own 1 looks like the letter I. */
   h1, h2, h3 {
-    @apply font-heading font-bold text-balance;
+    @apply font-heading font-semibold text-balance lining-nums;
   }
 
   :focus-visible {

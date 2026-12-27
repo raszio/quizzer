@@ -26,28 +26,27 @@ test('Events do not mix, nor does the active Event with a named one', () => {
 /** A tab in the middle of the Show, and an N8N that gives this answer. */
 function setup(answer: Result<ShowData, HostError>) {
   const session = sessionStore(fakeStorage(), 'gala');
-  session.save({ password: 'segredo', data, clockOffset: 5000, stepId: 'closing' });
+  session.save({ password: 'segredo', data, stepId: 'closing' });
   const requests: object[] = [];
   const show = async (...request: object[]) => {
     requests.push(...request);
     return answer;
   };
-  const clock = () => Date.parse(data.now) - 7000;
-  return { session, requests, signIn: (password: string) => signIn({ n8n: { show }, session, eventId: 'gala', clock }, password) };
+  return { session, requests, signIn: (password: string) => signIn({ n8n: { show }, session, eventId: 'gala' }, password) };
 }
 const refuse = (code: HostError['code']) => ({ ok: false, error: { code } }) as const;
 
-test('signing in loads the data, notes the clock of N8N, and keeps both for a reload', async () => {
+test('signing in loads the data and keeps it for a reload', async () => {
   const fresh = { ...data, guestCount: 31 };
   const { session, requests, signIn } = setup({ ok: true, data: fresh });
-  assert.deepEqual(await signIn('nova'), { ok: true, data: { data: fresh, clockOffset: 7000 } });
-  assert.deepEqual(session.load(), { password: 'nova', data: fresh, clockOffset: 7000, stepId: 'closing' });
+  assert.deepEqual(await signIn('nova'), { ok: true, data: fresh });
+  assert.deepEqual(session.load(), { password: 'nova', data: fresh, stepId: 'closing' });
   assert.deepEqual(requests[0], { password: 'nova', eventId: 'gala' });
 });
 
 test('a reload while N8N does not answer goes on with the stored data, after 4 seconds', async () => {
   const { requests, signIn } = setup(refuse('unavailable'));
-  assert.deepEqual(await signIn('segredo'), { ok: true, data: { data, clockOffset: 5000 } });
+  assert.deepEqual(await signIn('segredo'), { ok: true, data });
   assert.deepEqual(requests[1], { timeoutMs: 4000 });
 });
 

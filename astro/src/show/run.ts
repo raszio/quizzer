@@ -62,7 +62,7 @@ export function runShow({ data, copy, results, session, onStep, onNotice }: RunO
         const voted = { count, guests: Math.max(count, data.guestCount) };
         return { voted, staleSince: copy.isFresh() ? undefined : latest.readAt };
       }
-      if (current.kind === 'nominees' || current.kind === 'winner' || current.kind === 'no-votes') {
+      if ('contest' in current) {
         // A result does not change, so neither does its mark.
         return { staleSince: results.load()[current.contest.id]?.staleSince };
       }

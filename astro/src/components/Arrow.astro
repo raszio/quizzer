@@ -1,0 +1,9 @@
+---
+// A small arrow to the right, for the Show's buttons. Turn it for "back".
+interface Props {
+  class?: string;
+}
+---
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class:list={['size-[1.1em] shrink-0', Astro.props.class]} aria-hidden="true">
+  <path d="M5 12h14M12 5l7 7-7 7" />
+</svg>

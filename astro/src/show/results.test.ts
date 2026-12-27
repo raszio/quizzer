@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { fakeStorage } from '../testing/fake-storage.ts';
 import { resultStore } from './results.ts';
 
-const ana = { finalistIds: ['ana', 'bia'], winnerIds: ['ana'], votes: 5 };
-const bia = { finalistIds: ['ana', 'bia'], winnerIds: ['bia'], votes: 6, staleSince: 1_000_000 };
+const ana = { finalistIds: ['ana', 'bia'], winnerIds: ['ana'], tally: [{ nomineeId: 'ana', votes: 5 }] };
+const bia = { finalistIds: ['ana', 'bia'], winnerIds: ['bia'], tally: [{ nomineeId: 'bia', votes: 6 }], staleSince: 1_000_000 };
 
-const nobody = { finalistIds: ['ana', 'bia'], winnerIds: [], votes: 0 };
+const nobody = { finalistIds: ['ana', 'bia'], winnerIds: [], tally: [] };
 
 test('a kept result is found again, with the age of its Votes, also one without a Winner', () => {
   const storage = fakeStorage();

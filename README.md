@@ -36,26 +36,29 @@ The site reads the N8N address from one setting, `PUBLIC_N8N_BASE_URL`, when it 
 
 ## Running the Show
 
-Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes and the closing time. If photos fail to load, the Show says how many and offers to try again. A nominee without a photo appears with the initial of the name. Keep the photos small ([Photos](docs/n8n-contract.md#photos)), or loading takes long.
+Open `/show` on the computer connected to the projector and type the password. `/show?event=<id>` opens another event. The opening screen appears once all photos have loaded; from then on the Show needs the network only to read votes. If photos fail to load, the Show says how many and offers to try again. A nominee without a photo appears with the initial of the name. Keep the photos small ([Photos](docs/n8n-contract.md#photos)), or loading takes long.
 
 - Right arrow, space, Page Down or a click: next step.
 - Left arrow or Page Up: previous step.
 
 A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
 
-Each contest has three screens:
+Each contest has four screens:
 
-1. The title, subtitle and description, with the QR code to vote.
+1. The title, subtitle and description, with how many guests have voted.
 2. Four nominees: those with the most votes, in the contest's own order. If fewer than four have votes, others are chosen at random. A tie for the last place is also decided at random.
-3. The winner, or all of them after a tie.
+3. The sealed envelope.
+4. The winner, or all of them after a tie, with the final standing: the votes of the four nominees with the most, and one entry for all the others who have votes. If more than four win, all of them are named.
+
+After the last contest come a gallery with the winners of every contest and the closing screen.
+
+A bar above the stage says which contest is on.
 
 Moving on from a contest's title counts its votes and starts the reveal, so later votes in that contest no longer count. Once counted, a result, with its four nominees, is fixed in that browser, even if the tab is closed.
 
 The Show reads the votes every minute and keeps the last good copy in the browser. The title screen uses it to say how many guests have voted. A reveal asks for the votes again, and uses the copy if N8N does not answer within 4 seconds. Without a copy, the title stays on the screen; move on again to retry.
 
-A small "Votos das 22:14" in the bottom right corner means that N8N did not answer: the number of guests who have voted, or the result on the screen, comes from the votes as they were at that time.
-
-The QR code disappears when voting ends. N8N decides when that is, not the clock of the computer ([Closing time](docs/n8n-contract.md#closing-time-and-time-zone)).
+A small "Votos das 22:14" in the top right corner means that N8N did not answer: the number of guests who have voted, or the result on the screen, comes from the votes as they were at that time.
 
 If the browser blocks or runs out of storage, the Show still works, but a reload loses the password, the step and the results. Do not use a private window.
 
@@ -68,11 +71,13 @@ If the browser blocks or runs out of storage, the Show still works, but a reload
 ├── astro/              # Astro project (npm workspace)
 │   ├── public/         # favicon
 │   └── src/
+│       ├── assets/     # the fonts, with their licenses
+│       ├── components/ # Trophy.astro: the GG trophy
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
 │       ├── n8n/        # typed client for N8N, phone numbers, the closing time, and the mock
 │       ├── show/       # the Show: moving through the steps (run.ts), screens, photos, and counting votes
 │       ├── pages/      # index.astro (voting), show.astro (the Show), 404.astro
-│       ├── styles/     # global.css: the black and gold role tokens
+│       ├── styles/     # global.css: the role tokens, fonts and shared utilities
 │       ├── testing/    # helpers for the tests
 │       ├── storage.ts  # what the browser keeps, with a copy in memory when it cannot
 │       └── voting/     # the voting page: its steps (session.ts) and drawing them (page.ts)
@@ -117,4 +122,4 @@ In a normal clone, not a git worktree, `PUBLIC_N8N_BASE_URL=http://localhost:567
 
 ## Style
 
-Use role tokens only (`bg-surface`, `text-ink`, `text-primary`, `border-hairline`), defined in `astro/src/styles/global.css`; never write raw colors in pages or components. The tests check that text roles stay readable on the surfaces ([ADR 0002](docs/adr/0002-brand-tokens-in-site-css.md)).
+Use role tokens only (`bg-surface`, `text-ink`, `text-primary`, `border-hairline`), defined in `astro/src/styles/global.css`; never write raw colors in pages or components. Headings use Cormorant Garamond and everything else Plus Jakarta Sans, both served by the site. The tests check that text roles stay readable on the surfaces ([ADR 0002](docs/adr/0002-brand-tokens-in-site-css.md)).

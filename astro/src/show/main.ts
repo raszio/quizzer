@@ -1,14 +1,14 @@
 // Runs the Show: the Host signs in, everything loads, and then the Host moves
-// through the steps. After that only the Votes and the closing time need the
-// network: the Votes are read every minute, and again at the start of a Reveal.
-import { eventIdIn, votingUrl } from '../address.ts';
-import { n8n, readClosing, watchClosing, type HostError, type ShowData } from '../n8n';
+// through the steps. After that only the Votes need the network: they are read
+// every minute, and again at the start of a Reveal.
+import { eventIdIn } from '../address.ts';
+import { n8n, type HostError, type ShowData } from '../n8n';
 import { setText } from '../text.ts';
 import { directionOfKey } from './controls.ts';
 import { downloadImage, loadPhotos } from './photos.ts';
 import { resultStore } from './results.ts';
 import { runShow, type Notice } from './run.ts';
-import { drawScreen } from './screens.ts';
+import { drawFrame, drawScreen } from './screens.ts';
 import { sessionStore, signIn } from './session.ts';
 import type { Step } from './steps.ts';
 import { REFRESH_MS, voteCopy } from './vote-copy.ts';
@@ -36,6 +36,7 @@ const problem = find('problem');
 const loading = find('loading');
 const progress = find('progress');
 const missingPhotos = find<HTMLDialogElement>('missing-photos');
+const show = find('show');
 const stage = find('stage');
 const noticeLine = find('notice');
 const stale = find('stale');
@@ -45,7 +46,7 @@ const eventId = eventIdIn(location.href);
 const session = sessionStore(() => sessionStorage, eventId);
 
 function display(part: HTMLElement) {
-  for (const each of [form, loading, stage]) each.hidden = each !== part;
+  for (const each of [form, loading, show]) each.hidden = each !== part;
 }
 
 function askPassword(message = '') {
@@ -60,7 +61,7 @@ async function openShow(password: string) {
   progress.textContent = '';
   display(loading);
   const result = await signIn({ n8n, session, eventId }, password);
-  if (result.ok) await present(result.data.data, result.data.clockOffset, password);
+  if (result.ok) await present(result.data, password);
   else askPassword(PROBLEMS[result.error.code]);
 }
 
@@ -97,22 +98,11 @@ async function preparePhotos({ contests }: ShowData, mayAsk: boolean): Promise<M
   return photos;
 }
 
-async function present(data: ShowData, clockOffset: number, password: string) {
+async function present(data: ShowData, password: string) {
   const copy = voteCopy(() => localStorage, data.event.id, (options) => n8n.votes({ password, eventId: data.event.id }, options));
   // Before the photos, so that there is a copy as early as possible.
   void copy.refresh();
-  const closing = watchClosing({ closesAt: data.event.closesAt, offset: clockOffset }, async () => {
-    const result = await n8n.show({ password, eventId: data.event.id });
-    if (!result.ok) return null;
-    const answer = readClosing(result.data);
-    session.save({ data: result.data, clockOffset: answer.offset });
-    return answer;
-  });
-  setInterval(() => {
-    void copy.refresh();
-    // Also when voting is closed: the closing time can be extended.
-    void closing.check({ again: true });
-  }, REFRESH_MS);
+  setInterval(() => void copy.refresh(), REFRESH_MS);
 
   const run = runShow({
     data, copy, session,
@@ -120,12 +110,16 @@ async function present(data: ShowData, clockOffset: number, password: string) {
     onStep: draw,
     onNotice: (notice) => { noticeLine.textContent = NOTICES[notice]; },
   });
+  // The Show's own fonts too, so that no title changes its look on the screen.
+  // Without them the device's fonts are used.
+  for (const font of document.fonts) font.load().catch(() => {});
   // In the middle of the Show, a reload must not stop at a question.
   const photos = await preparePhotos(data, run.step().kind === 'opening');
-  const context = { data, photos, votingUrl: votingUrl(location.href) };
+  const context = { data, photos };
 
   function draw(step: Step) {
     noticeLine.textContent = '';
+    drawFrame(show, step, data);
     stage.replaceChildren(drawScreen(step, context));
     update();
     offerToClear();
@@ -133,7 +127,6 @@ async function present(data: ShowData, clockOffset: number, password: string) {
 
   /** Brings what changes with time up to date, without drawing the screen again. */
   function update() {
-    for (const invitation of stage.querySelectorAll<HTMLElement>('[data-voting]')) invitation.hidden = !closing.isOpen();
     const { voted, staleSince } = run.votes();
     const votedCount = stage.querySelector('[data-slot="voted"]');
     if (votedCount && voted) setText(votedCount, ` · ${voted.count} de ${voted.guests} votaram`);
@@ -165,15 +158,11 @@ async function present(data: ShowData, clockOffset: number, password: string) {
     void run.move(direction);
   });
   stage.addEventListener('click', () => void run.move(1));
-  // Voting can close while a Contest's title is on the screen.
-  setInterval(() => {
-    void closing.check();
-    update();
-  }, 1000);
+  setInterval(update, 1000);
 
   document.documentElement.dataset.presenting = '';
   draw(run.step());
-  display(stage);
+  display(show);
 }
 
 form.addEventListener('submit', (event) => {

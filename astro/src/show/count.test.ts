@@ -15,8 +15,8 @@ const votes = (counts: Record<string, number>) => Object.entries(counts)
 /** The outcome as "finalists > winners votes". The first Nominee draws the lowest lot, so chance prefers the Contest's order. */
 function summary(rows: ReturnType<typeof vote>[], lots = [1, 2, 3, 4, 5]) {
   const left = [...lots];
-  const { finalistIds, winnerIds, votes } = countOutcome(contest, rows, () => left.shift()!);
-  return `${finalistIds.join('+')} > ${winnerIds.join('+')} ${votes}`;
+  const { finalistIds, winnerIds, tally } = countOutcome(contest, rows, () => left.shift()!);
+  return `${finalistIds.join('+')} > ${winnerIds.join('+')} ${tally[0]?.votes ?? 0}`;
 }
 
 test('the four highest counts are the Finalists, in the order of the Contest, and the highest wins', () => {
@@ -49,7 +49,15 @@ test('without Votes there are Finalists but no Winner', () => {
 
 test('a Contest with fewer than four Nominees has them all as Finalists', () => {
   const small = { ...contest, nominees: contest.nominees.slice(0, 2) };
-  assert.deepEqual(countOutcome(small, votes({ bia: 1 })), { finalistIds: ['ana', 'bia'], winnerIds: ['bia'], votes: 1 });
+  assert.deepEqual(countOutcome(small, votes({ bia: 1 })), { finalistIds: ['ana', 'bia'], winnerIds: ['bia'], tally: [{ nomineeId: 'bia', votes: 1 }] });
+});
+
+test('the tally has every Nominee with Votes, highest first, and starts with the same four as the Finalists', () => {
+  const lots = [1, 2, 3, 5, 4];
+  const { finalistIds, tally } = countOutcome(contest, votes({ ana: 1, bia: 6, caio: 9, duda: 1, eva: 1 }), () => lots.shift()!);
+  assert.deepEqual(tally.map(({ nomineeId, votes }) => `${nomineeId} ${votes}`), ['caio 9', 'bia 6', 'ana 1', 'eva 1', 'duda 1']);
+  assert.deepEqual(finalistIds, ['ana', 'bia', 'caio', 'eva']);
+  assert.deepEqual(countOutcome(contest, votes({ eva: 2 })).tally, [{ nomineeId: 'eva', votes: 2 }]);
 });
 
 /** The Winners only. */

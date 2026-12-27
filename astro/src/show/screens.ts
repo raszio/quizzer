@@ -1,16 +1,30 @@
-// Draws the Show's screens from the <template> elements in pages/show.astro.
-// Everything from N8N goes in as text, never as HTML.
-import { encode } from 'uqr';
+// Draws the Show's screens, and the frame around them, from the <template>
+// elements in pages/show.astro. Everything from N8N goes in as text, never as HTML.
 import type { Contest, Nominee, ShowData } from '../n8n/client.ts';
 import { initialOf } from '../text.ts';
-import type { Step } from './steps.ts';
+import type { ContestResult } from './results.ts';
+import { standingOf } from './standing.ts';
+import type { ContestWinners, Step } from './steps.ts';
 
 export interface ScreenContext {
   data: ShowData;
   /** By Nominee ID. A Nominee without one gets the substitute. */
   photos: Map<string, HTMLImageElement>;
-  votingUrl: string;
 }
+
+type Photos = ScreenContext['photos'];
+
+/** More would make the photos too small for a projector. */
+const CARDS_PER_ROW = 6;
+/** A Contest's title with more characters than this is set smaller, so that it is not cut. */
+const LONG_TITLE = 40;
+/** The same for the name of a Winner, which is set much larger. */
+const LONG_NAME = 14;
+
+/** Such as "Ana, Bia e Caio". */
+const nameList = new Intl.ListFormat('pt-BR');
+/** Such as "37,5%". */
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function fromTemplate(name: string): HTMLElement {
   const template = document.querySelector<HTMLTemplateElement>(`template[data-screen="${name}"]`)!;
@@ -19,71 +33,158 @@ function fromTemplate(name: string): HTMLElement {
 
 const slot = (root: HTMLElement, name: string) => root.querySelector<HTMLElement>(`[data-slot="${name}"]`)!;
 
-function drawNominee(nominee: Nominee, photo: HTMLImageElement | undefined): HTMLElement {
-  const card = fromTemplate('nominee');
-  slot(card, 'name').textContent = nominee.name;
-  slot(card, 'text').textContent = nominee.text;
-  slot(card, 'text').hidden = !nominee.text;
-  const initial = slot(card, 'initial');
-  if (photo) initial.replaceWith(photo);
-  else initial.textContent = initialOf(nominee.name);
-  return card;
+/** Fills a slot, or hides it when there is no text. */
+function fill(root: HTMLElement, name: string, text: string | null) {
+  const element = slot(root, name);
+  element.textContent = text;
+  element.hidden = !text;
 }
 
-/** Fills a list with Nominees, in one row or two. */
-function drawNominees(list: HTMLElement, nominees: Nominee[], photos: ScreenContext['photos']) {
-  const rows = nominees.length > 4 ? 2 : 1;
-  const columns = Math.ceil(nominees.length / rows);
+function fillTitle(screen: HTMLElement, { title }: Contest) {
+  const element = slot(screen, 'contest');
+  element.textContent = title;
+  element.toggleAttribute('data-long', title.length > LONG_TITLE);
+}
+
+const twoDigits = (number: number) => String(number).padStart(2, '0');
+
+/** Such as "Categoria 01 de 05". */
+const numberOf = (contest: Contest, { contests }: ShowData) =>
+  `Categoria ${twoDigits(contests.indexOf(contest) + 1)} de ${twoDigits(contests.length)}`;
+
+function photoOf(nominee: Nominee, photos: Photos): HTMLElement {
+  const photo = photos.get(nominee.id);
+  if (photo) return photo;
+  const substitute = fromTemplate('substitute');
+  slot(substitute, 'initial').textContent = initialOf(nominee.name);
+  return substitute;
+}
+
+interface Card {
+  nominees: Nominee[];
+  label: string | null;
+  text: string | null;
+}
+
+/** Fills a list with cards, in as many rows as they need. With more than one there is only room for the names. */
+function drawCards(list: HTMLElement, cards: Card[], photos: Photos) {
+  const rows = Math.ceil(cards.length / CARDS_PER_ROW);
+  const columns = Math.ceil(cards.length / rows);
+  const inLastRow = cards.length - columns * (rows - 1);
   list.style.setProperty('--rows', String(rows));
   list.style.setProperty('--columns', String(columns));
-  list.append(...nominees.map((nominee, i) => {
-    const card = drawNominee(nominee, photos.get(nominee.id));
+  list.append(...cards.map(({ nominees, label, text }, i) => {
+    const card = fromTemplate('nominee');
+    slot(card, 'photo').append(...nominees.map((nominee) => photoOf(nominee, photos)));
+    fill(card, 'label', label);
+    slot(card, 'name').textContent = nameList.format(nominees.map(({ name }) => name));
+    fill(card, 'text', rows > 1 ? null : text);
     card.style.setProperty('--order', String(i));
     // Centre the last row: each empty place moves it by half a column.
-    if (rows === 2 && i === columns) card.style.gridColumn = `${2 * columns - nominees.length + 1} / span 2`;
+    if (rows > 1 && i === cards.length - inLastRow) card.style.gridColumn = `${columns - inLastRow + 1} / span 2`;
     return card;
   }));
 }
 
 const chosen = (contest: Contest, ids: string[]) => contest.nominees.filter(({ id }) => ids.includes(id));
 
-function drawQrCode(svg: HTMLElement, url: string) {
-  // Phones need the empty border of 4 modules to find the code.
-  const { size, data } = encode(url, { border: 4 });
-  const modules = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : [])));
-  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-  svg.querySelector('path')!.setAttribute('d', modules.join(''));
+function galleryCard({ contest, winnerIds }: ContestWinners): Card {
+  return { nominees: chosen(contest, winnerIds), label: contest.title, text: null };
 }
 
-export function drawScreen(step: Step, { data, photos, votingUrl }: ScreenContext): HTMLElement {
-  const screen = fromTemplate(step.kind);
+const voteCount = (votes: number) => `${votes} ${votes === 1 ? 'voto' : 'votos'}`;
+
+function drawStanding(screen: HTMLElement, contest: Contest, result: ContestResult) {
+  const { total, entries } = standingOf(result);
+  const standing = fromTemplate('standing');
+  slot(standing, 'total').textContent = voteCount(total);
+  slot(standing, 'entries').append(...entries.map(({ nomineeIds, named, wins, votes, share }) => {
+    const entry = fromTemplate('standing-entry');
+    entry.toggleAttribute('data-wins', wins);
+    slot(entry, 'name').textContent = named
+      ? chosen(contest, nomineeIds)[0].name
+      : `Mais ${nomineeIds.length} ${nomineeIds.length === 1 ? 'indicado' : 'indicados'}`;
+    slot(entry, 'votes').textContent = `${voteCount(votes)} · ${percent.format(share)}`;
+    slot(entry, 'bar').style.width = `${share * 100}%`;
+    return entry;
+  }));
+  slot(screen, 'standing').append(standing);
+}
+
+/** What the button after a Contest's last screen says. */
+function nextAfter(contest: Contest, { contests }: ShowData): string {
+  const next = contests[contests.indexOf(contest) + 1];
+  return next ? `Próxima: ${next.title}` : 'Continuar';
+}
+
+export function drawScreen(step: Step, { data, photos }: ScreenContext): HTMLElement {
+  const tie = step.kind === 'winner' && step.result.winnerIds.length > 1;
+  const screen = fromTemplate(tie ? 'winners' : step.kind);
   switch (step.kind) {
     case 'opening':
     case 'closing':
       slot(screen, 'event').textContent = data.event.title;
       break;
     case 'title':
-      slot(screen, 'number').textContent = `Categoria ${data.contests.indexOf(step.contest) + 1} de ${data.contests.length}`;
-      slot(screen, 'contest').textContent = step.contest.title;
-      slot(screen, 'subtitle').textContent = step.contest.subtitle;
-      slot(screen, 'subtitle').hidden = !step.contest.subtitle;
-      slot(screen, 'description').textContent = step.contest.description;
-      slot(screen, 'description').hidden = !step.contest.description;
-      drawQrCode(slot(screen, 'qr'), votingUrl);
+      slot(screen, 'number').textContent = numberOf(step.contest, data);
+      fillTitle(screen, step.contest);
+      fill(screen, 'subtitle', step.contest.subtitle);
+      fill(screen, 'description', step.contest.description);
       break;
-    case 'nominees':
-      slot(screen, 'contest').textContent = step.contest.title;
-      drawNominees(slot(screen, 'nominees'), chosen(step.contest, step.result.finalistIds), photos);
+    case 'nominees': {
+      slot(screen, 'number').textContent = numberOf(step.contest, data);
+      fillTitle(screen, step.contest);
+      fill(screen, 'subtitle', step.contest.subtitle);
+      const cards = chosen(step.contest, step.result.finalistIds)
+        .map((nominee, i) => ({ nominees: [nominee], label: twoDigits(i + 1), text: nominee.text }));
+      drawCards(slot(screen, 'nominees'), cards, photos);
+      break;
+    }
+    case 'envelope':
+      fillTitle(screen, step.contest);
       break;
     case 'winner': {
-      const { votes, winnerIds } = step.result;
-      slot(screen, 'contest').textContent = step.contest.title;
-      slot(screen, 'votes').textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}${winnerIds.length > 1 ? ' cada' : ''}`;
-      drawNominees(slot(screen, 'nominees'), chosen(step.contest, winnerIds), photos);
+      const winners = chosen(step.contest, step.result.winnerIds);
+      slot(screen, 'sparks').append(fromTemplate('sparks'));
+      slot(screen, 'event').textContent = data.event.title;
+      fillTitle(screen, step.contest);
+      drawStanding(screen, step.contest, step.result);
+      slot(screen, 'next').textContent = nextAfter(step.contest, data);
+      if (tie) {
+        drawCards(slot(screen, 'nominees'), winners.map((winner) => ({ nominees: [winner], label: null, text: winner.text })), photos);
+      } else {
+        const [winner] = winners;
+        const name = slot(screen, 'name');
+        name.textContent = winner.name;
+        name.toggleAttribute('data-long', winner.name.length > LONG_NAME);
+        fill(screen, 'text', winner.text);
+        slot(screen, 'photo').append(photoOf(winner, photos));
+      }
       break;
     }
     case 'no-votes':
-      slot(screen, 'contest').textContent = step.contest.title;
+      fillTitle(screen, step.contest);
+      slot(screen, 'next').textContent = nextAfter(step.contest, data);
+      break;
+    case 'gallery':
+      slot(screen, 'event').textContent = data.event.title;
+      drawCards(slot(screen, 'nominees'), step.winners.map(galleryCard), photos);
   }
   return screen;
+}
+
+/** What the bar at the top says next to the Event's title. */
+function placeOf(step: Step, data: ShowData): string {
+  switch (step.kind) {
+    case 'opening': return 'Cerimônia ao vivo';
+    case 'gallery': return 'Galeria dos vencedores';
+    case 'closing': return 'Encerramento';
+    default: return `${numberOf(step.contest, data)} · ${step.contest.title}`;
+  }
+}
+
+/** Brings the bar above the stage up to date. */
+export function drawFrame(frame: HTMLElement, step: Step, data: ShowData) {
+  slot(frame, 'event').textContent = data.event.title;
+  slot(frame, 'place').textContent = placeOf(step, data);
 }

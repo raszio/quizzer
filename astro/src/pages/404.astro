@@ -1,13 +1,14 @@
 ---
 // Netlify shows 404.html, with status 404, for an address that does not exist.
+import Trophy from '../components/Trophy.astro';
 import Layout from '../layouts/Layout.astro';
 ---
 <Layout title="Página não encontrada" description="Este endereço não existe no site do GG Awards 2026.">
-  <main class="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 py-16 text-center">
-    <p class="font-heading text-2xl text-primary">GG Awards 2026</p>
+  <main class="stage-light flex min-h-svh flex-col items-center justify-center px-6 py-16 text-center">
+    <Trophy id="trophy" class="h-36" />
+    <p class="eyebrow mt-6 text-sm">GG Awards 2026</p>
     <h1 class="mt-4 text-4xl sm:text-5xl">Página não encontrada</h1>
-    <div class="mt-8 h-px w-24 bg-primary" aria-hidden="true"></div>
-    <p class="mt-8 text-lg text-ink-muted">Este endereço não existe. Confira o link que você recebeu.</p>
+    <p class="mt-6 text-lg text-ink-muted">Este endereço não existe. Confira o link que você recebeu.</p>
     <a href="/" class="mt-8 text-lg text-primary underline underline-offset-4">Ir para a votação</a>
   </main>
 </Layout>

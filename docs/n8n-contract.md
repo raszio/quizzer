@@ -118,8 +118,8 @@ N8N returns `closes_at` as it is, and compares it with its own clock, never with
 N8N alone decides when voting ends, because the clock of a phone can be wrong. That is why Identify and Show also return `now`, the time in N8N:
 
 - The site works out how far the device's clock is from `now`, and counts down to `closesAt` with that.
-- When the closing time passes, the site calls Identify or Show again before it closes voting. So you can extend `closes_at` while people are voting. If N8N does not answer, voting stays open on the page, and N8N refuses late votes.
-- If voting has already closed on a page, a later `closes_at` shows up when the guest returns to the page or reloads it, and in the Show within about a minute.
+- When the closing time passes, the site calls Identify again before it closes voting. So you can extend `closes_at` while people are voting. If N8N does not answer, voting stays open on the page, and N8N refuses late votes.
+- If voting has already closed on a page, a later `closes_at` shows up when the guest returns to the page or reloads it.
 
 ### Photos
 

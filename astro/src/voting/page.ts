@@ -27,12 +27,12 @@ interface SubmissionTexts {
 function submissionTexts(submission: Submission, unsent: number, remaining: number): SubmissionTexts {
   switch (submission.status) {
     case 'confirm': return {
-      title: `Enviar ${votes(unsent)}?`,
-      text: `${remaining ? `Você ainda não escolheu em ${contests(remaining)}, mas pode votar depois. ` : ''}O voto é definitivo: depois de enviar, não dá para mudar.`,
-      send: 'Confirmar e enviar', cancel: 'Voltar',
+      title: 'Selar o envelope?',
+      text: `Dentro ${unsent === 1 ? 'vai' : 'vão'} ${votes(unsent)}. ${remaining ? `Você ainda não escolheu em ${contests(remaining)}, mas pode votar depois. ` : ''}O voto é definitivo: depois de selar e enviar, não dá para mudar.`,
+      send: 'Selar e enviar', cancel: 'Voltar',
     };
     case 'sending': return {
-      title: 'Enviando seus votos', text: `${submission.sent} de ${submission.total} enviados. Não feche esta página.`, send: 'Enviando…',
+      title: 'Selando seu envelope', text: `${submission.sent} de ${submission.total} votos enviados. Não feche esta página.`, send: 'Enviando…',
     };
     case 'unanswered': return {
       title: unsent === 1 ? 'Falta confirmar 1 voto' : `Falta confirmar ${votes(unsent)}`,
@@ -78,13 +78,15 @@ function setOptional(element: HTMLElement, text: string | null | undefined) {
   setText(element, text ?? '');
 }
 
-function drawContest(contest: Contest): HTMLElement {
+function drawContest(contest: Contest, index: number, { length }: Contest[]): HTMLElement {
   const section = clone('contest');
   section.dataset.contestId = contest.id;
   const title = part(section, 'contest-title');
   title.id = `contest-${contest.id}`;
   title.textContent = contest.title;
   section.setAttribute('aria-labelledby', title.id);
+  const [number, total] = [index + 1, length].map((n) => String(n).padStart(2, '0'));
+  part(section, 'contest-number').textContent = `Categoria ${number} de ${total}`;
   setOptional(part(section, 'contest-subtitle'), contest.subtitle);
   setOptional(part(section, 'contest-description'), contest.description);
   part(section, 'contest-choose').addEventListener('click', () => openPicker(contest));
@@ -96,8 +98,8 @@ const contestSections = () => [...document.querySelectorAll<HTMLElement>('[data-
 function progressText({ data, choices, remaining, closed }: ContestsView): string {
   if (closed) return 'Votação encerrada';
   if (!data.contests.length) return '';
-  if (choices.length) return `${data.contests.length - remaining} de ${data.contests.length} · votos não enviados`;
-  if (!remaining) return 'Pronto! Você votou em todas as categorias.';
+  if (choices.length) return `${data.contests.length - remaining} de ${data.contests.length} · envelope ainda aberto`;
+  if (!remaining) return 'Envelope selado. Agora é esperar a cerimônia.';
   return remaining === 1 ? 'Falta 1 categoria' : `Faltam ${contests(remaining)}`;
 }
 
@@ -113,7 +115,9 @@ function updateContests(view: ContestsView) {
   part(document, 'instructions').hidden = view.closed || (!view.remaining && !view.choices.length);
   const review = part(document, 'review');
   review.hidden = view.closed || !view.choices.length;
-  setText(review, `Enviar ${votes(view.choices.length)}`);
+  const { contests: all } = view.data;
+  part(document, 'progress-bar').style.width = `${all.length ? (100 * (all.length - view.remaining)) / all.length : 0}%`;
+  part(document, 'sealed').hidden = !all.length || view.remaining > 0 || view.choices.length > 0;
 
   for (const section of contestSections()) {
     const contest = view.data.contests.find(({ id }) => id === section.dataset.contestId);
@@ -123,10 +127,10 @@ function updateContests(view: ContestsView) {
     const choose = part(section, 'contest-choose');
     choose.hidden = !!voted || view.closed;
     choose.toggleAttribute('data-chosen', !!chosen);
-    setText(part(section, 'contest-choice'), chosen ?? 'Escolher um nome');
+    setText(part(section, 'contest-choice'), chosen ?? 'Escolher o vencedor');
     setText(part(section, 'contest-hint'), chosen ? 'Trocar' : '');
     const missed = view.closed ? (chosen ? `Não enviado: ${chosen}` : 'Você não votou nesta categoria.') : null;
-    setOptional(part(section, 'contest-result'), voted ? `✓ Seu voto: ${voted}` : missed);
+    setOptional(part(section, 'contest-result'), voted ? `✓ Voto selado: ${voted}` : missed);
     part(section, 'contest-earlier').hidden = !view.earlier.includes(contest.id);
   }
   if (view.closed) picker.close();
