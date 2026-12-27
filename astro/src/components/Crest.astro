@@ -1,0 +1,37 @@
+---
+// The GG crest: the trophy's ring between two wings, as the seal of the
+// envelope. Decorative. public/favicon.svg is the same drawing.
+interface Props {
+  /** Unique in the page: the gradient is found by it. */
+  id: string;
+  class?: string;
+}
+
+const { id, class: className } = Astro.props;
+const metal = `url(#${id}-metal)`;
+---
+<svg viewBox="0 0 120 120" fill="none" class={className} aria-hidden="true">
+  <defs>
+    <linearGradient id={`${id}-metal`} x1="18" y1="8" x2="104" y2="112" gradientUnits="userSpaceOnUse">
+      <stop class="bright" offset="0" /><stop class="light" offset="0.35" /><stop class="gold" offset="0.72" /><stop class="deep" offset="1" />
+    </linearGradient>
+  </defs>
+  <g fill={metal}>
+    <path opacity="0.92" d="M54 96C34 86 18 68 12 40C21 48 31 54 41 58C26 48 18 35 17 20C27 33 38 43 49 48C42 64 46 82 54 96Z" />
+    <path opacity="0.92" d="M66 96C86 86 102 68 108 40C99 48 89 54 79 58C94 48 102 35 103 20C93 33 82 43 71 48C78 64 74 82 66 96Z" />
+    <path d="M42 102C48 97 54 95 60 95C66 95 72 97 78 102L74 108H46L42 102Z" />
+  </g>
+  <circle cx="60" cy="54" r="32" class="fill-stage" stroke={metal} stroke-width="2.4" />
+  <g class="stroke-primary-hover" stroke-width="1.2" opacity="0.72">
+    <ellipse cx="60" cy="54" rx="36" ry="13" transform="rotate(-24 60 54)" />
+    <ellipse cx="60" cy="54" rx="36" ry="13" transform="rotate(24 60 54)" />
+  </g>
+  <text x="60" y="63" text-anchor="middle" fill={metal} class="font-heading font-bold" font-size="31" letter-spacing="-1.2">GG</text>
+</svg>
+
+<style>
+  .bright { stop-color: var(--color-primary-bright); }
+  .light { stop-color: var(--color-primary-hover); }
+  .gold { stop-color: var(--color-primary); }
+  .deep { stop-color: var(--color-primary-deep); }
+</style>

@@ -13,8 +13,8 @@ export interface ContestResult extends Outcome {
 export type Results = Record<string, ContestResult>;
 
 export function resultStore(storage: StorageSource, eventId: string) {
-  // "outcomes", because browsers can still have results in an older shape under "results".
-  const store = jsonStore<Results>(storage, `gg-awards:outcomes:${eventId}`, {});
+  // "tallies", because browsers can still have results in older shapes under "results" and "outcomes".
+  const store = jsonStore<Results>(storage, `gg-awards:tallies:${eventId}`, {});
   return {
     load: store.load,
     /** Does nothing when the Contest already has a result. */

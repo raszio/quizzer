@@ -3,19 +3,20 @@ import assert from 'node:assert/strict';
 import { buildSteps, resumeAt, stepFrom, type Step } from './steps.ts';
 
 const contest = (id: string) => ({ id, title: `Título ${id}`, subtitle: null, description: null, nominees: [] });
-const result = { finalistIds: ['ana', 'bia'], winnerIds: ['ana'], votes: 3 };
+const result = { finalistIds: ['ana', 'bia'], winnerIds: ['ana'], tally: [{ nomineeId: 'ana', votes: 3 }] };
 const counted = { risada: result, atraso: result };
 const steps = buildSteps([contest('risada'), contest('atraso')], counted);
 const ids = steps.map((step) => step.id);
 
 test('the Show goes from the opening, through each Contest, to the closing screen', () => {
   assert.deepEqual(steps.map((step) => ('contest' in step ? `${step.kind} ${step.contest.id}` : step.kind)), [
-    'opening', 'title risada', 'nominees risada', 'winner risada', 'title atraso', 'nominees atraso', 'winner atraso', 'closing',
+    'opening', 'title risada', 'nominees risada', 'envelope risada', 'winner risada',
+    'title atraso', 'nominees atraso', 'envelope atraso', 'winner atraso', 'gallery', 'closing',
   ]);
 });
 
 test('every step has its own ID, also when a Contest is called like a screen', () => {
-  const all = buildSteps([contest('opening'), contest('closing')], { opening: result, closing: result }).map((step) => step.id);
+  const all = buildSteps([contest('opening'), contest('gallery'), contest('closing')], { opening: result, gallery: result, closing: result }).map((step) => step.id);
   assert.equal(new Set(all).size, all.length);
 });
 
@@ -23,7 +24,7 @@ test('moving goes one step at a time and stops at both ends', () => {
   assert.equal(stepFrom(steps, ids[0], 1), steps[1]);
   assert.equal(stepFrom(steps, ids[3], -1), steps[2]);
   assert.equal(stepFrom(steps, ids[0], -1), steps[0]);
-  assert.equal(stepFrom(steps, ids[7], 1), steps[7]);
+  assert.equal(stepFrom(steps, ids.at(-1)!, 1), steps.at(-1));
 });
 
 test('a stored step is found again when Contests were added before it', () => {
@@ -40,10 +41,18 @@ const kinds = (all: Step[]) => all.map((step) => step.kind);
 
 test('a Contest that is not counted yet has only its title', () => {
   assert.deepEqual(kinds(buildSteps([contest('risada'), contest('atraso')], { risada: result })),
-    ['opening', 'title', 'nominees', 'winner', 'title', 'closing']);
+    ['opening', 'title', 'nominees', 'envelope', 'winner', 'title', 'gallery', 'closing']);
 });
 
 test('a counted Contest without Votes ends with a step that says so', () => {
-  assert.deepEqual(kinds(buildSteps([contest('karaoke')], { karaoke: { ...result, winnerIds: [], votes: 0 } })),
-    ['opening', 'title', 'nominees', 'no-votes', 'closing']);
+  assert.deepEqual(kinds(buildSteps([contest('karaoke')], { karaoke: { ...result, winnerIds: [], tally: [] } })),
+    ['opening', 'title', 'nominees', 'envelope', 'no-votes', 'closing']);
+});
+
+test('the gallery has the Winners of every Contest that has them, in order', () => {
+  const tie = { ...result, winnerIds: ['ana', 'bia'] };
+  const none = { ...result, winnerIds: [], tally: [] };
+  const gallery = buildSteps([contest('risada'), contest('karaoke'), contest('atraso')], { atraso: tie, karaoke: none, risada: result })
+    .find((step) => step.kind === 'gallery');
+  assert.deepEqual(gallery?.winners.map(({ contest: { id }, winnerIds }) => [id, winnerIds]), [['risada', ['ana']], ['atraso', ['ana', 'bia']]]);
 });

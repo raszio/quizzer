@@ -1,18 +1,33 @@
 ---
 // The Show, opened by the Host on the computer connected to the projector.
 // src/show/ runs it; the <template> elements are its screens.
+import Arrow from '../components/Arrow.astro';
+import Crest from '../components/Crest.astro';
+import Trophy from '../components/Trophy.astro';
 import Layout from '../layouts/Layout.astro';
+
+/** The gold sparks that rise behind the Winner: where, when and how large. */
+const sparks = [
+  { left: '12%', delay: '0s', size: '0.5rem' },
+  { left: '24%', delay: '0.8s', size: '0.35rem' },
+  { left: '38%', delay: '1.5s', size: '0.6rem' },
+  { left: '54%', delay: '0.4s', size: '0.35rem' },
+  { left: '68%', delay: '1.2s', size: '0.5rem' },
+  { left: '82%', delay: '0.6s', size: '0.35rem' },
+  { left: '91%', delay: '1.9s', size: '0.5rem' },
+];
 ---
 <Layout title="Apresentação" description="A apresentação dos prêmios do GG Awards 2026.">
-  <main class="h-dvh">
+  <main class="stage-light h-dvh">
     {/* The password field has no name, so it can never end up in the address. */}
     <form id="sign-in" hidden class="mx-auto flex min-h-full max-w-md flex-col justify-center px-6 py-16">
-      <p class="font-heading text-2xl text-primary">GG Awards 2026</p>
-      <h1 class="mt-2 text-5xl">Apresentação</h1>
+      <Trophy id="sign-in-trophy" class="h-28 self-start" />
+      <p class="eyebrow mt-6 text-sm">GG Awards 2026</p>
+      <h1 class="mt-2 text-6xl">Apresentação</h1>
       <label for="password" class="mt-10 text-lg">Senha</label>
       <input
         id="password" type="password" required autocomplete="off" aria-describedby="problem"
-        class="mt-2 rounded border border-ink-muted bg-surface-alt px-4 py-3 text-lg"
+        class="mt-2 rounded-md border border-control bg-surface-alt px-4 py-3 text-lg"
       />
       <p id="problem" role="alert" class="mt-3 min-h-7 text-lg text-danger"></p>
       <button type="submit" class="primary-button mt-3 text-lg">
@@ -21,45 +36,61 @@ import Layout from '../layouts/Layout.astro';
     </form>
 
     <div id="loading" hidden class="flex min-h-full flex-col items-center justify-center gap-4 px-6 text-center" role="status">
-      <p class="font-heading text-4xl text-primary">Preparando a apresentação…</p>
-      <p id="progress" class="min-h-8 text-2xl text-ink-muted"></p>
+      <p class="font-heading text-5xl font-semibold">Preparando a apresentação…</p>
+      <p id="progress" class="min-h-8 text-2xl text-ink-muted tabular-nums"></p>
     </div>
 
-    <div id="stage" hidden aria-live="polite" class="h-full cursor-default overflow-hidden select-none"></div>
+    {/* The frame stays while the screens change in the stage below its bar. */}
+    <div id="show" hidden class="flex h-full flex-col gap-4 bg-surface px-10 pt-4 pb-5">
+      <header class="flex shrink-0 items-center gap-5 border-b border-hairline pb-4 text-xl">
+        <p class="shrink-0 rounded-md bg-live px-3.5 py-1 text-lg font-semibold tracking-[0.14em] text-on-live uppercase">On Air</p>
+        <p class="min-w-0 flex-1 truncate">
+          <span class="font-medium" data-slot="event"></span>
+          <span class="mx-2 text-control" aria-hidden="true">·</span>
+          <span class="text-ink-muted" data-slot="place"></span>
+        </p>
+        {/* Tells the Host that the Votes in use are not fresh, and from when they are. Small, so that the audience does not notice. */}
+        <p id="stale" class="shrink-0 text-base text-ink-muted"></p>
+      </header>
+
+      <div class="relative isolate min-h-0 flex-1 overflow-hidden rounded-2xl border border-hairline bg-stage">
+        <div class="stage-light absolute inset-0 -z-10" aria-hidden="true"></div>
+        <div id="stage" aria-live="polite" class="h-full cursor-default select-none"></div>
+      </div>
+    </div>
 
     {/* Tells the Host how the count of the Votes goes. Empty most of the time. */}
-    <p id="notice" role="status" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 rounded border border-primary bg-surface-alt px-6 py-3 text-2xl whitespace-nowrap empty:hidden"></p>
-
-    {/* Tells the Host that the Votes in use are not fresh, and from when they are. Small, so that the audience does not notice. */}
-    <p id="stale" class="pointer-events-none fixed right-5 bottom-4 text-base text-ink-muted"></p>
+    <p id="notice" role="status" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 rounded-md border border-primary bg-surface-alt px-6 py-3 text-2xl whitespace-nowrap empty:hidden"></p>
   </main>
 
   {/* Before the opening screen, while the Host can still do something about it. */}
-  <dialog id="missing-photos" aria-labelledby="missing-photos-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
-    <h2 id="missing-photos-title" class="text-4xl text-primary"></h2>
+  <dialog id="missing-photos" aria-labelledby="missing-photos-title" class="m-auto max-w-2xl rounded-xl border border-primary/40 bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
+    <h2 id="missing-photos-title" class="text-5xl"></h2>
     <p class="mt-4 text-2xl">Tente de novo agora. Sem a foto, a apresentação mostra a inicial do nome.</p>
-    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl font-bold">
-      <button value="continue" class="cursor-pointer rounded-lg border border-ink-muted px-6 py-3">Continuar assim</button>
+    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl">
+      <button value="continue" class="secondary-button">Continuar assim</button>
       <button value="retry" autofocus class="primary-button">Tentar de novo</button>
     </form>
   </dialog>
 
-  <dialog id="clear-results" aria-labelledby="clear-results-title" class="m-auto max-w-2xl rounded-lg border border-primary bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
-    <h2 id="clear-results-title" class="text-4xl text-primary">Limpar os resultados?</h2>
+  <dialog id="clear-results" aria-labelledby="clear-results-title" class="m-auto max-w-2xl rounded-xl border border-primary/40 bg-surface-alt p-8 text-ink backdrop:bg-surface/80">
+    <h2 id="clear-results-title" class="text-5xl">Limpar os resultados?</h2>
     <p class="mt-4 text-2xl">Os votos continuam guardados. Cada categoria será contada de novo na próxima revelação, e o resultado pode mudar.</p>
-    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl font-bold">
-      <button value="cancel" autofocus class="cursor-pointer rounded-lg border border-ink-muted px-6 py-3">Cancelar</button>
+    <form method="dialog" class="mt-8 flex justify-end gap-4 text-2xl">
+      <button value="cancel" autofocus class="secondary-button">Cancelar</button>
       <button value="clear" class="primary-button">Limpar resultados</button>
     </form>
   </dialog>
 
+  {/* A click anywhere on the stage goes forward, so the gold buttons need no code of their own. */}
   <template data-screen="opening">
-    <section class="relative flex h-full flex-col items-center justify-center border-[0.75rem] border-double border-primary px-12 text-center">
-      <p class="enter text-4xl text-ink-muted">Boas-vindas!</p>
-      <h1 class="enter mt-6 line-clamp-3 pb-2 text-9xl text-primary" data-slot="event"></h1>
-      <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
-      <p class="enter mt-10 text-4xl">A cerimônia vai começar.</p>
-      <p data-stored-results hidden class="absolute inset-x-0 bottom-6 text-xl text-ink-muted">
+    <section class="relative flex h-full flex-col items-center justify-center px-12 py-8 text-center">
+      <Trophy id="opening-trophy" class="enter h-60 min-h-0 drop-shadow-2xl drop-shadow-primary/30" />
+      <p class="enter ticker mt-7 shrink-0 text-2xl">Cerimônia ao vivo · Boas-vindas</p>
+      <h1 class="enter gold-text mt-3 line-clamp-2 shrink-0 pb-1 text-9xl leading-[1.1]" data-slot="event"></h1>
+      <p class="enter mt-3 shrink-0 text-3xl text-ink-muted">A cerimônia vai começar.</p>
+      <button type="button" class="enter primary-button mt-8 flex shrink-0 items-center gap-3 px-8 py-4 text-2xl">Começar a cerimônia <Arrow /></button>
+      <p data-stored-results hidden class="absolute inset-x-0 bottom-3 text-lg text-ink-muted">
         <span></span>
         <button type="button" class="ml-3 cursor-pointer text-primary underline">Limpar resultados</button>
       </p>
@@ -67,74 +98,183 @@ import Layout from '../layouts/Layout.astro';
   </template>
 
   <template data-screen="title">
-    {/* The invitation to vote is here, because moving on counts the Votes. */}
-    <section class="flex h-full gap-10 px-10 py-8">
-      <div class="flex min-w-0 flex-1 flex-col items-center justify-center text-center">
-        <p class="enter text-4xl text-ink-muted"><span data-slot="number"></span><span data-slot="voted"></span></p>
-        <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
-        <h1 class="enter mt-10 line-clamp-3 max-w-full pb-2 text-9xl text-primary wrap-break-word" data-slot="contest"></h1>
-        <p class="enter mt-6 line-clamp-1 max-w-6xl text-5xl leading-tight font-bold wrap-break-word" data-slot="subtitle"></p>
-        <p class="enter mt-6 line-clamp-4 max-w-6xl text-4xl text-balance leading-tight wrap-break-word" data-slot="description"></p>
-      </div>
-      <aside data-voting class="flex w-72 shrink-0 flex-col items-center justify-center text-center">
-        <p class="font-heading text-4xl font-bold text-primary">Vote agora</p>
-        <svg data-slot="qr" role="img" aria-label="QR code da página de votação" class="mt-5 w-full rounded-lg bg-ink" shape-rendering="crispEdges">
-          <path class="fill-surface"></path>
-        </svg>
-        <p class="mt-5 text-3xl">Aponte a câmera do celular</p>
-      </aside>
+    <section class="flex h-full flex-col items-center justify-center px-12 py-8 text-center">
+      <Trophy id="title-trophy" class="enter h-52 min-h-0 drop-shadow-2xl drop-shadow-primary/30" />
+      <p class="enter ticker mt-6 shrink-0 text-2xl"><span data-slot="number"></span><span data-slot="voted"></span></p>
+      <h1 class="enter mt-3 line-clamp-2 max-w-full shrink-0 pb-1 text-8xl leading-[1.1] wrap-break-word data-long:text-7xl" data-slot="contest"></h1>
+      <p class="enter mt-2 line-clamp-1 max-w-6xl shrink-0 text-4xl leading-tight font-medium text-primary-hover wrap-break-word" data-slot="subtitle"></p>
+      <p class="enter mt-4 line-clamp-3 max-w-5xl shrink-0 text-3xl leading-snug text-balance text-ink-muted wrap-break-word" data-slot="description"></p>
+      <button type="button" class="enter primary-button mt-8 flex shrink-0 items-center gap-3 px-8 py-4 text-2xl">Apresentar os indicados <Arrow /></button>
     </section>
   </template>
 
   <template data-screen="nominees">
-    <section class="flex h-full flex-col px-10 py-8 text-center">
-      <p class="text-3xl text-ink-muted">Indicados</p>
-      <h1 class="mt-1 line-clamp-2 shrink-0 pb-1 text-6xl text-primary" data-slot="contest"></h1>
-      <div class="nominees-area mt-6 min-h-0 flex-1">
+    <section class="flex h-full flex-col px-8 pt-6 pb-7">
+      <div class="flex shrink-0 items-end justify-between gap-10 border-b border-hairline pb-4">
+        <div class="min-w-0">
+          <p class="ticker text-xl"><span data-slot="number"></span> · Indicados oficiais</p>
+          <h1 class="line-clamp-1 pb-1 text-6xl leading-[1.15] data-long:text-4xl" data-slot="contest"></h1>
+          <p class="line-clamp-1 text-xl text-ink-muted" data-slot="subtitle"></p>
+        </div>
+        <button type="button" class="primary-button flex shrink-0 items-center gap-3 text-xl">Ir para o envelope <Arrow /></button>
+      </div>
+      <div class="nominees-area mt-5 min-h-0 flex-1">
         <ul class="nominees" data-slot="nominees"></ul>
+      </div>
+    </section>
+  </template>
+
+  <template data-screen="envelope">
+    <section class="flex h-full flex-col items-center justify-center px-12 py-8 text-center">
+      <p class="enter ticker line-clamp-2 max-w-6xl shrink-0 text-2xl"><span data-slot="contest"></span> · Envelope selado</p>
+      <div class="enter relative mt-8 flex w-3xl max-w-full flex-col items-center rounded-xl border border-primary/60 bg-linear-to-b from-envelope via-surface-alt to-stage px-12 pt-16 pb-12 shadow-2xl shadow-surface">
+        <div class="halo pointer-events-none absolute -inset-px rounded-xl border border-primary-hover/40" aria-hidden="true"></div>
+        {/* The flap */}
+        <svg viewBox="0 0 400 90" fill="none" class="pointer-events-none absolute inset-x-0 top-0 w-full opacity-45" aria-hidden="true">
+          <path d="M0 0L200 78L400 0" class="stroke-primary" stroke-width="1.2" />
+        </svg>
+        <Crest id="envelope-crest" class="relative size-44 drop-shadow-2xl drop-shadow-primary/30" />
+        <h1 class="relative mt-6 pb-1 text-6xl">E o GG Award vai para…</h1>
+        <p class="relative mt-2 text-xl text-ink-muted">Escolha feita pelos votos dos convidados</p>
+        <button type="button" class="primary-button relative mt-8 flex items-center gap-3 px-8 py-4 text-2xl">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[1.1em]" aria-hidden="true">
+            <path d="M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0z" /><path d="m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10" />
+          </svg>
+          Abrir o envelope
+        </button>
       </div>
     </section>
   </template>
 
   <template data-screen="winner">
-    <section class="flex h-full flex-col border-[0.75rem] border-double border-primary px-10 py-6 text-center">
-      <p class="line-clamp-1 shrink-0 text-3xl text-ink-muted" data-slot="contest"></p>
-      <h1 class="enter mt-1 shrink-0 pb-1 text-8xl text-primary">E o prêmio vai para…</h1>
-      <div class="nominees-area mt-4 min-h-0 flex-1">
-        <ul class="nominees" data-slot="nominees"></ul>
+    <section class="relative grid h-full grid-cols-12 items-center gap-12 px-12 py-6">
+      <div class="contents" data-slot="sparks"></div>
+      <div class="col-span-7 min-w-0">
+        <div class="enter flex items-center gap-5">
+          <Trophy id="winner-trophy" class="h-24 shrink-0 drop-shadow-xl drop-shadow-primary/35" />
+          <div class="min-w-0">
+            <p class="eyebrow line-clamp-1 text-2xl font-semibold text-primary-hover"><span data-slot="event"></span> · Vencedor</p>
+            <p class="mt-1 line-clamp-2 text-2xl text-ink-muted" data-slot="contest"></p>
+          </div>
+        </div>
+        {/* As wide as the name, so that it shows the whole gradient. */}
+        <h1 class="enter gold-text mt-3 line-clamp-2 w-fit max-w-full pb-2 text-9xl leading-[1.05] font-bold wrap-break-word data-long:text-6xl" data-slot="name"></h1>
+        <p class="enter mt-3 line-clamp-2 border-t border-primary/25 pt-4 pb-1 font-heading text-3xl leading-snug text-primary-bright italic wrap-break-word" data-slot="text"></p>
+        <div class="enter mt-5" data-slot="standing"></div>
       </div>
-      <p class="enter mt-2 shrink-0 font-heading text-6xl font-bold text-primary" data-slot="votes"></p>
+      <div class="col-span-5 flex min-w-0 flex-col items-center gap-7">
+        <div class="enter portrait photo overflow-hidden rounded-xl border border-primary/60 bg-surface" data-slot="photo"></div>
+        <button type="button" class="enter primary-button flex max-w-full items-center gap-3 px-8 py-4 text-2xl"><span class="truncate" data-slot="next"></span> <Arrow /></button>
+      </div>
+    </section>
+  </template>
+
+  {/* After a tie. */}
+  <template data-screen="winners">
+    <section class="relative flex h-full flex-col px-10 pt-6 pb-7 text-center">
+      <div class="contents" data-slot="sparks"></div>
+      <div class="flex shrink-0 items-center gap-5 text-left">
+        <Trophy id="winners-trophy" class="enter h-24 shrink-0 drop-shadow-xl drop-shadow-primary/35" />
+        <div class="min-w-0 flex-1">
+          <p class="eyebrow line-clamp-1 text-xl font-semibold text-primary-hover"><span data-slot="event"></span> · Vencedores</p>
+          <h1 class="line-clamp-1 pb-1 text-5xl leading-[1.15] data-long:text-4xl" data-slot="contest"></h1>
+        </div>
+        <button type="button" class="primary-button flex max-w-lg shrink-0 items-center gap-3 text-xl"><span class="truncate" data-slot="next"></span> <Arrow /></button>
+      </div>
+      <div class="nominees-area mt-5 min-h-0 flex-1">
+        <ul class="nominees winners" data-slot="nominees"></ul>
+      </div>
+      <div class="wide-standing enter mt-4 shrink-0 text-left" data-slot="standing"></div>
     </section>
   </template>
 
   <template data-screen="no-votes">
     <section class="flex h-full flex-col items-center justify-center px-12 text-center">
-      <p class="enter line-clamp-2 text-4xl text-ink-muted" data-slot="contest"></p>
-      <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
-      <h1 class="enter mt-10 pb-2 text-8xl text-primary">Ninguém votou nesta categoria</h1>
-      <p class="enter mt-8 text-4xl">Um brinde a todos os indicados!</p>
+      <Crest id="no-votes-crest" class="enter size-36" />
+      <p class="enter ticker mt-6 line-clamp-2 text-2xl"><span data-slot="contest"></span> · Sem vencedor</p>
+      <h1 class="enter mt-4 pb-2 text-8xl">Ninguém votou nesta categoria</h1>
+      <p class="enter mt-4 text-3xl text-ink-muted">Um brinde a todos os indicados!</p>
+      <button type="button" class="enter primary-button mt-8 flex max-w-4xl items-center gap-3 px-8 py-4 text-2xl"><span class="truncate" data-slot="next"></span> <Arrow /></button>
     </section>
   </template>
 
-  <template data-screen="nominee">
-    <li class="nominee enter text-center">
-      <div class="photo-area">
-        <div class="photo overflow-hidden rounded-lg border-2 border-primary bg-surface-alt">
-          {/* Shown when there is no photo. */}
-          <span class="substitute flex h-full items-center justify-center font-heading text-primary" data-slot="initial" aria-hidden="true"></span>
+  <template data-screen="gallery">
+    <section class="flex h-full flex-col px-8 pt-6 pb-7">
+      <div class="flex shrink-0 items-center gap-5 border-b border-hairline pb-4">
+        <Trophy id="gallery-trophy" class="h-24 shrink-0" />
+        <div class="min-w-0 flex-1">
+          <p class="ticker line-clamp-1 text-xl"><span data-slot="event"></span> · Quadro de honra</p>
+          <h1 class="pb-1 text-6xl leading-[1.15]">Galeria dos vencedores</h1>
         </div>
+        <button type="button" class="primary-button flex shrink-0 items-center gap-3 text-xl">Encerrar a cerimônia <Arrow /></button>
       </div>
-      <p class="mt-2 line-clamp-2 text-4xl leading-tight font-bold wrap-break-word" data-slot="name"></p>
-      <p class="mt-1 line-clamp-2 text-2xl leading-tight text-ink-muted wrap-break-word" data-slot="text"></p>
+      <div class="nominees-area mt-5 min-h-0 flex-1">
+        <ul class="nominees gallery" data-slot="nominees"></ul>
+      </div>
+    </section>
+  </template>
+
+  {/* A Nominee among others. In the gallery, the Winners of a Contest. */}
+  <template data-screen="nominee">
+    <li class="nominee enter">
+      <div class="photo-area">
+        <div class="photo flex overflow-hidden bg-surface-raised" data-slot="photo"></div>
+      </div>
+      <p class="label mt-3 line-clamp-1 px-5 font-ticker text-lg text-primary tabular-nums" data-slot="label"></p>
+      <p class="name line-clamp-2 px-5 pb-1 font-heading text-4xl leading-[1.15] font-semibold lining-nums wrap-break-word" data-slot="name"></p>
+      <p class="line-clamp-2 px-5 text-xl leading-snug text-ink-muted wrap-break-word" data-slot="text"></p>
     </li>
   </template>
 
+  {/* How the Votes of a Contest are divided. */}
+  <template data-screen="standing">
+    <div class="rounded-xl border border-hairline bg-surface-alt px-6 py-4 text-xl">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="font-body text-lg font-medium text-ink-muted">Placar final da categoria</h2>
+        <p class="font-ticker text-lg text-primary-hover tabular-nums" data-slot="total"></p>
+      </div>
+      <ol class="standing mt-3 grid gap-x-8 gap-y-3" data-slot="entries"></ol>
+    </div>
+  </template>
+
+  <template data-screen="standing-entry">
+    <li class="group min-w-0">
+      <div class="line flex items-baseline justify-between gap-x-4">
+        <span class="min-w-0 truncate font-medium group-data-wins:text-primary-hover" data-slot="name"></span>
+        <span class="shrink-0 font-ticker text-lg text-ink-muted tabular-nums" data-slot="votes"></span>
+      </div>
+      <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-raised" aria-hidden="true">
+        <div class="h-full rounded-full bg-control group-data-wins:bg-primary" data-slot="bar"></div>
+      </div>
+    </li>
+  </template>
+
+  {/* In the place of a photo that is missing: a poster with the initial of the name. */}
+  <template data-screen="substitute">
+    <div class="substitute relative flex h-full min-w-0 flex-1 items-center justify-center bg-linear-to-b from-envelope to-surface" aria-hidden="true">
+      <svg viewBox="0 0 200 200" fill="none" class="absolute inset-0 size-full stroke-primary" stroke-width="0.6">
+        <rect x="10" y="10" width="180" height="180" opacity="0.35" />
+        <circle cx="100" cy="100" r="62" opacity="0.7" /><circle cx="100" cy="100" r="48" opacity="0.35" />
+        <path d="M100 22V178M22 100H178" opacity="0.18" />
+      </svg>
+      <span class="relative font-heading font-semibold text-primary-hover" data-slot="initial"></span>
+    </div>
+  </template>
+
+  <template data-screen="sparks">
+    <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      {sparks.map(({ left, delay, size }) => (
+        <span class="spark absolute bottom-10 rounded-full bg-primary-hover" style={{ left, width: size, height: size, animationDelay: delay }}></span>
+      ))}
+    </div>
+  </template>
+
   <template data-screen="closing">
-    <section class="flex h-full flex-col items-center justify-center border-[0.75rem] border-double border-primary px-12 text-center">
-      <h1 class="enter pb-2 text-9xl text-primary">Obrigado!</h1>
-      <div class="enter mt-10 h-0.5 w-48 bg-primary" aria-hidden="true"></div>
-      <p class="enter mt-10 line-clamp-2 text-5xl" data-slot="event"></p>
-      <p class="enter mt-6 text-4xl text-ink-muted">Até a próxima.</p>
+    <section class="flex h-full flex-col items-center justify-center px-12 py-8 text-center">
+      <Trophy id="closing-trophy" class="enter h-64 min-h-0 drop-shadow-2xl drop-shadow-primary/30" />
+      <p class="enter ticker mt-7 line-clamp-2 shrink-0 text-2xl"><span data-slot="event"></span> · Fim da cerimônia</p>
+      <h1 class="enter gold-text mt-3 shrink-0 pb-4 text-9xl">Obrigado!</h1>
+      <p class="enter mt-2 shrink-0 text-3xl text-ink-muted">Até a próxima.</p>
     </section>
   </template>
 </Layout>
@@ -144,6 +284,8 @@ import Layout from '../layouts/Layout.astro';
 </script>
 
 <style>
+  @reference "../styles/global.css";
+
   /* During the Show every size follows the screen: it is always 100rem wide
      and 56.25rem high (or more, if the screen is not 16:9). */
   :global(html[data-presenting]) {
@@ -159,22 +301,91 @@ import Layout from '../layouts/Layout.astro';
      columns are halves, so that a shorter last row can sit in the middle. */
   .nominees {
     --gap: 1.5rem;
-    --column: calc((100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns));
+    /* No wider than the photos are high: 23rem in one row, 14rem in two. */
+    --column: min(32rem - 9rem * var(--rows), (100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns));
     display: grid;
     height: 100%;
-    grid-template-columns: repeat(calc(var(--columns) * 2), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows), minmax(0, var(--column)) auto auto);
+    grid-template-columns: repeat(calc(var(--columns) * 2), calc((var(--column) + var(--gap)) / 2));
+    grid-template-rows: repeat(var(--rows), minmax(0, var(--column)) max-content max-content max-content);
     column-gap: 0;
     margin-inline: calc(var(--gap) / -2);
+    justify-content: center;
     align-content: center;
   }
 
   .nominee {
     display: grid;
-    grid-row: span 3;
+    grid-row: span 4;
     grid-column: span 2;
     grid-template-rows: subgrid;
-    padding: 0 calc(var(--gap) / 2) 1rem;
+    margin: 0 calc(var(--gap) / 2) 1rem;
+    padding-bottom: 1rem;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--color-surface-alt);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
+  }
+
+  /* As large as the stage allows. */
+  .photo.portrait {
+    width: min(100%, 36rem);
+    height: auto;
+    aspect-ratio: 1;
+    box-shadow: 0 0 5rem --alpha(var(--color-primary) / 22%);
+  }
+
+  /* After a tie the standing goes below the photos, with its entries side by side. */
+  .wide-standing :global(.standing) {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  .wide-standing :global(.line) {
+    flex-direction: column;
+  }
+
+  .wide-standing :global(.line > *) {
+    max-width: 100%;
+  }
+
+  /* After a tie, the Winners have no card: the light falls on the photos. */
+  .winners .nominee {
+    overflow: visible;
+    padding-bottom: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .winners .photo {
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 0 5rem --alpha(var(--color-primary) / 25%);
+  }
+
+  .winners .name {
+    /* As wide as the name, so that it shows the whole gradient. */
+    justify-self: center;
+    @apply gold-text;
+    margin-top: 0.75rem;
+    -webkit-line-clamp: 3;
+    /* 3.5rem in one row of Winners, 2.75rem in two, and less when the columns are narrow. */
+    font-size: min(4.25rem - 0.75rem * var(--rows), 11.5rem / var(--columns));
+  }
+
+  .gallery .nominee {
+    box-shadow: inset 0 0 0 1px --alpha(var(--color-primary) / 30%);
+  }
+
+  .gallery .name {
+    -webkit-line-clamp: 3;
+    color: var(--color-primary-hover);
+    /* 2.25rem in one row, 1.75rem in two, 1.5rem in more. */
+    font-size: max(1.5rem, 2.75rem - 0.5rem * var(--rows));
+  }
+
+  /* In a card the photo goes from edge to edge, and loses a little at the top and bottom. */
+  .nominees:not(.winners) .photo {
+    width: 100cqw;
+    height: 100cqh;
   }
 
   /* The largest square that fits. */
@@ -191,19 +402,64 @@ import Layout from '../layouts/Layout.astro';
   }
 
   .photo :global(img) {
+    /* Winners of a tie share the square in the gallery. */
+    flex: 1;
+    min-width: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: 50% 30%;
   }
 
   .substitute {
-    font-size: 45cqmin;
+    container-type: size;
+  }
+
+  .substitute span {
+    font-size: 42cqmin;
+  }
+
+  .halo {
+    opacity: 0.55;
+  }
+
+  .spark {
+    opacity: 0;
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .spark {
+      animation: rise 3.8s ease-out infinite;
+    }
+
+    .halo {
+      animation: pulse 3.2s ease-in-out infinite;
+    }
+
     .enter {
-      animation: enter 600ms ease-out both;
+      animation: enter 600ms var(--ease-settle) both;
       animation-delay: calc(var(--order, 0) * 90ms);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    25% {
+      opacity: 0.75;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-16rem) scale(1.1);
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.9;
+      transform: scale(1.05);
     }
   }
 

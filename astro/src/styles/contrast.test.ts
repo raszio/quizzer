@@ -22,8 +22,11 @@ function contrast(a: string, b: string): number {
 }
 
 const pairs = [
-  ...['surface', 'surface-alt'].flatMap((surface) => ['ink', 'ink-muted', 'primary', 'danger'].map((text) => [text, surface])),
+  ...['surface', 'surface-alt', 'surface-raised', 'stage', 'envelope'].flatMap((surface) => ['ink', 'ink-muted', 'primary', 'danger'].map((text) => [text, surface])),
   ...['primary', 'primary-hover'].map((fill) => ['on-primary', fill]),
+  ['on-live', 'live'],
+  // The two ends of gold-text, which only stands on the page and on the stage.
+  ...['surface', 'stage'].flatMap((surface) => ['primary-bright', 'primary-deep'].map((text) => [text, surface])),
 ];
 
 for (const [text, surface] of pairs) {
