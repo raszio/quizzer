@@ -225,7 +225,7 @@ These errors can come from more than one endpoint:
 | `contests[].nominees` | list | By `position`. Each has `id`, `name`, `photoUrl` and `text` (`null` if there is none) |
 | `votes` | list | One entry per contest this guest has voted in: `contestId` and `nomineeId`. Empty list if none |
 
-Identify also works after the closing time, so that guests can still see their choices.
+Identify also works after the closing time, so that the site can still tell guests whether their envelope is sealed. The site uses `votes` for that, and does not show a guest their votes after they are sent.
 
 | Status | `error` | When |
 | :-- | :-- | :-- |

@@ -25,7 +25,12 @@ export type View =
     /** IDs of the Contests where N8N kept an earlier Vote instead of the one just sent. */
     earlier: string[];
     submission: Submission | null;
-  };
+  }
+  /**
+   * The Guest has sent their envelope, and it is final: this view has neither the Contests nor the Votes.
+   * `earlier` is how many of the Votes just sent lost to one that N8N already had.
+   */
+  | { name: 'sealed'; firstName: string; earlier: number };
 
 /** Sending all Choices at once. Those that N8N stored are Votes, also when others failed. */
 export type Submission =
@@ -83,6 +88,8 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
   let submission: Submission | null = null;
   let closing: ClosingWatch | null = null;
   let earlier: string[] = [];
+  /** Everything the Guest confirmed is stored. */
+  let sent = false;
 
   function forget() {
     found = null;
@@ -90,6 +97,7 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
     submission = null;
     closing = null;
     earlier = [];
+    sent = false;
   }
 
   async function identify() {
@@ -101,7 +109,10 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
     busy = false;
     if (result.ok) {
       found = result.data;
-      choices = savedChoices(found);
+      const unsent = unsentDraft(found);
+      choices = unsent.filter((choice) => canChoose(choice, result.data));
+      // A Choice that N8N refused also keeps the envelope open, so that the Guest can replace it.
+      sent = !!found.votes.length && !unsent.length;
       closing = watchClosing(readClosing(found, now), askClosing(request.phone, found.event.id), now);
       if (request.confirmed) showContests();
       else show({ name: 'confirm', firstName: found.guest.firstName });
@@ -124,12 +135,17 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
 
   const hasVoted = (contestId: string) => !!found?.votes.some((vote) => vote.contestId === contestId);
 
-  /** The Choices from an earlier visit that can still be sent. */
-  function savedChoices({ event, guest, contests }: Identified): Vote[] {
+  /** Once sent, or when voting ended with some Votes stored, the Guest sees only the envelope. */
+  const isSealed = () => !submission && !!found?.votes.length && (sent || isClosed());
+
+  const canChoose = ({ contestId, nomineeId }: Vote, { contests }: Identified) =>
+    contests.some(({ id, nominees }) => id === contestId && nominees.some((nominee) => nominee.id === nomineeId));
+
+  /** The Choices from an earlier visit in Contests that still have no Vote. */
+  function unsentDraft({ event, guest, contests }: Identified): Vote[] {
     const draft = drafts.load();
     if (draft?.eventId !== event.id || draft.guestId !== guest.id) return [];
-    return draft.choices.filter(({ contestId, nomineeId }) => !hasVoted(contestId)
-      && contests.some(({ id, nominees }) => id === contestId && nominees.some((nominee) => nominee.id === nomineeId)));
+    return draft.choices.filter(({ contestId }) => !hasVoted(contestId) && contests.some(({ id }) => id === contestId));
   }
 
   function setChoice(contestId: string, nomineeId: string | null) {
@@ -146,8 +162,10 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
     setChoice(vote.contestId, null);
   }
 
+  /** The Contests, or the envelope once it is sealed. */
   function showContests() {
     if (!found) return;
+    if (isSealed()) return show({ name: 'sealed', firstName: found.guest.firstName, earlier: earlier.length });
     const chosen = (contestId: string) => choices.some((choice) => choice.contestId === contestId);
     const remaining = found.contests.filter(({ id }) => !hasVoted(id) && !chosen(id)).length;
     show({ name: 'contests', phone: request.phone, data: found, choices, remaining, closed: isClosed(), earlier, submission });
@@ -185,14 +203,14 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
     /** Chooses a Nominee, or with `null` none. Nothing is sent. */
     choose(contestId: string, nomineeId: string | null) {
       const contest = found?.contests.find(({ id }) => id === contestId);
-      if (!contest || isClosed() || hasVoted(contestId) || submission?.status === 'sending') return;
+      if (!contest || isSealed() || isClosed() || hasVoted(contestId) || submission?.status === 'sending') return;
       if (nomineeId !== null && !contest.nominees.some(({ id }) => id === nomineeId)) return;
       setChoice(contestId, nomineeId);
       showContests();
     },
     /** Asks the Guest to confirm all Choices. */
     review() {
-      if (!choices.length || isClosed() || submission) return;
+      if (!choices.length || isSealed() || isClosed() || submission) return;
       submission = { status: 'confirm' };
       showContests();
     },
@@ -209,13 +227,13 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
       const { phone } = request;
       const waiting = [...choices];
       const total = waiting.length;
-      let sent = 0;
+      let stored = 0;
       /** The worst thing that happened: `late` hides the others, and `unanswered` can be tried again. */
       let problem: 'late' | 'unanswered' | 'refused' | undefined;
       // The Guest can change the number meanwhile.
       const isCurrent = () => found?.guest === guest;
 
-      submission = { status: 'sending', sent, total };
+      submission = { status: 'sending', sent: stored, total };
       showContests();
 
       async function sendNext(): Promise<void> {
@@ -228,7 +246,7 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
         if (result.ok || another) {
           if (another) earlier = [...earlier, choice.contestId];
           store({ contestId: choice.contestId, nomineeId: (another ?? choice).nomineeId });
-          submission = { status: 'sending', sent: ++sent, total };
+          submission = { status: 'sending', sent: ++stored, total };
           showContests();
         } else if (result.error.code === 'voting_closed') {
           closing?.close();
@@ -245,6 +263,7 @@ export function createSession({ n8n, memory, drafts, eventId, now, show }: Sessi
       await Promise.all(Array.from({ length: AT_A_TIME }, sendNext));
       if (!isCurrent()) return;
       submission = problem ? { status: problem } : null;
+      sent = !problem;
       showContests();
     },
     /**

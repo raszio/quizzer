@@ -28,7 +28,7 @@ function submissionTexts(submission: Submission, unsent: number, remaining: numb
   switch (submission.status) {
     case 'confirm': return {
       title: 'Selar o envelope?',
-      text: `Dentro ${unsent === 1 ? 'vai' : 'vão'} ${votes(unsent)}. ${remaining ? `Você ainda não escolheu em ${contests(remaining)}, mas pode votar depois. ` : ''}O voto é definitivo: depois de selar e enviar, não dá para mudar.`,
+      text: `Dentro ${unsent === 1 ? 'vai' : 'vão'} ${votes(unsent)}. ${remaining ? `Você ainda não escolheu em ${contests(remaining)}, e não vai poder votar depois. ` : ''}O envio é definitivo: depois de selar, não dá para mudar nem rever seus votos.`,
       send: 'Selar e enviar', cancel: 'Voltar',
     };
     case 'sending': return {
@@ -99,7 +99,7 @@ function progressText({ data, choices, remaining, closed }: ContestsView): strin
   if (closed) return 'Votação encerrada';
   if (!data.contests.length) return '';
   if (choices.length) return `${data.contests.length - remaining} de ${data.contests.length} · envelope ainda aberto`;
-  if (!remaining) return 'Envelope selado. Agora é esperar a cerimônia.';
+  if (!remaining) return 'Envelope selado';
   return remaining === 1 ? 'Falta 1 categoria' : `Faltam ${contests(remaining)}`;
 }
 
@@ -117,7 +117,6 @@ function updateContests(view: ContestsView) {
   review.hidden = view.closed || !view.choices.length;
   const { contests: all } = view.data;
   part(document, 'progress-bar').style.width = `${all.length ? (100 * (all.length - view.remaining)) / all.length : 0}%`;
-  part(document, 'sealed').hidden = !all.length || view.remaining > 0 || view.choices.length > 0;
 
   for (const section of contestSections()) {
     const contest = view.data.contests.find(({ id }) => id === section.dataset.contestId);
@@ -231,6 +230,11 @@ function draw(view: View, section: HTMLElement) {
     part(section, 'guest-name').textContent = guest.firstName;
     part(section, 'contests').replaceChildren(...view.data.contests.map(drawContest));
     updateContests(view);
+  } else if (view.name === 'sealed') {
+    part(section, 'sealed-name').textContent = view.firstName;
+    setOptional(part(section, 'sealed-earlier'), view.earlier
+      ? `Você já tinha votado em ${contests(view.earlier)}, talvez em outro aparelho. Vale o primeiro voto.`
+      : null);
   }
 }
 
@@ -241,11 +245,15 @@ let shown: View['name'] | undefined;
 
 function show(view: View) {
   if (view.name === 'contests' && shown === 'contests') return updateContests(view);
+  // Checking the closing time can show the envelope again.
+  if (view.name === 'sealed' && shown === 'sealed') return;
   shown = view.name;
   picker.close();
   submitDialog.close();
   for (const section of sections) section.hidden = section.dataset.view !== view.name;
   const section = sections.find((s) => !s.hidden)!;
+  // The Votes of a sealed envelope do not stay in the page either.
+  if (view.name !== 'contests') part(document, 'contests').replaceChildren();
   draw(view, section);
   // `loading` has nothing to focus, so it is announced instead.
   status.textContent = view.name === 'loading' ? 'Carregando…' : '';
