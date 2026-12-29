@@ -84,3 +84,19 @@ test('after the closing screen every Winner and every other Guest has one banner
     ['Caio', [], []],
   ]);
 });
+
+test('the Grand Prize comes after the last Contest, once all are counted, and is on the banner of who won it', () => {
+  const both = (id: string) => ({ ...contest(id), nominees: ['Ana', 'Bia'].map((name) => ({ id: `${id}-${name}`, name, photoUrl: '', text: null })) });
+  const contests = [both('risada'), both('atraso')];
+  const won = (id: string) => ({ finalistIds: [], winnerIds: [`${id}-Ana`], tally: [{ nomineeId: `${id}-Ana`, votes: 2 }] });
+  assert.ok(!buildSteps({ contests }, { risada: won('risada') }).some(({ kind }) => kind.startsWith('grand')));
+
+  const all = buildSteps({ contests }, { risada: won('risada'), atraso: won('atraso') });
+  assert.deepEqual(kinds(all).slice(8), [
+    'winner', 'grand-title', 'grand-count', 'grand-finalists', 'grand-envelope', 'grand-winner', 'gallery', 'closing', 'banners',
+  ]);
+  assert.deepEqual(all.flatMap((step) => (step.kind === 'winner' ? [step.grandNext] : [])), [false, true]);
+  const last = all.at(-1)!;
+  assert.ok(last.kind === 'banners');
+  assert.deepEqual(last.banners.map(({ name, grand, contests }) => [name, grand, contests.length]), [['Ana', true, 2]]);
+});

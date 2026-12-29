@@ -16,6 +16,17 @@ const sparks = [
   { left: '82%', delay: '0.6s', size: '0.35rem' },
   { left: '91%', delay: '1.9s', size: '0.5rem' },
 ];
+
+/** The confetti of the Grand Prize. Steps without a common factor spread it evenly, and the same in every build. */
+const confetti = Array.from({ length: 70 }, (_, i) => ({
+  left: `${(i * 37) % 101}%`,
+  '--delay': `${((i * 53) % 71) / 10}s`,
+  '--fall': `${5 + ((i * 29) % 40) / 10}s`,
+  '--sway': `${((i * 17) % 13) - 6}rem`,
+  width: `${0.5 + (i % 3) * 0.2}rem`,
+  height: `${0.9 + (i % 4) * 0.25}rem`,
+}));
+const confettiColors = ['bg-primary', 'bg-primary-hover', 'bg-primary-bright', 'bg-primary-deep'];
 ---
 <Layout title="Apresentação" description="A apresentação dos prêmios do GG Awards 2026.">
   <main class="stage-light h-dvh">
@@ -220,6 +231,127 @@ const sparks = [
     </section>
   </template>
 
+  {/* The Grand Prize: five screens of their own, in the whole window. */}
+  <template data-screen="grand-title">
+    <section class="grand relative isolate flex h-full flex-col items-center justify-center overflow-hidden px-12 py-8 text-center">
+      <div class="contents" aria-hidden="true"><div class="beam" style="--from: -34deg; --to: 12deg; left: 18%"></div><div class="beam" style="--from: 30deg; --to: -14deg; left: 82%"></div></div>
+      <Crest id="grand-title-crest" class="grand-rise size-72 shrink-0 drop-shadow-2xl drop-shadow-primary/40" />
+      <p class="grand-rise ticker mt-6 shrink-0 text-3xl" style="--order: 3">Falta um. O maior de todos.</p>
+      <h1 class="grand-rise gold-text mt-2 shrink-0 pb-4 text-[13rem] leading-none font-bold" style="--order: 6">Grande Prêmio</h1>
+      <p class="grand-rise line-clamp-1 shrink-0 pb-2 font-heading text-6xl font-semibold text-primary-hover lining-nums" style="--order: 9" data-slot="event"></p>
+      <p class="grand-rise mt-5 max-w-5xl shrink-0 text-3xl leading-snug text-balance text-ink-muted" style="--order: 12">Os votos de <span data-slot="contests"></span>, somados. Quem recebeu mais votos na noite?</p>
+      <button type="button" class="grand-rise primary-button mt-9 flex shrink-0 items-center gap-3 px-8 py-4 text-2xl" style="--order: 15">Somar todos os votos <Arrow /></button>
+    </section>
+  </template>
+
+  <template data-screen="grand-count">
+    <section class="grand relative isolate flex h-full flex-col items-center overflow-hidden px-16 pt-10 pb-10 text-center">
+      <p class="enter ticker line-clamp-1 shrink-0 text-2xl"><span data-slot="event"></span> · Grande Prêmio</p>
+      <h1 class="enter mt-1 shrink-0 text-5xl">Todos os votos da noite</h1>
+      <p class="enter mt-2 flex shrink-0 items-baseline justify-center gap-6">
+        <span class="gold-text font-heading text-[17rem] leading-[0.95] font-bold lining-nums tabular-nums"><span class="count-up" data-slot="total"><span class="sr-only" data-slot="text"></span></span></span>
+        <span class="font-heading text-6xl font-semibold text-primary-hover" data-slot="total-label"></span>
+      </p>
+      <ol class="count-contests mt-6 min-h-0 w-full flex-1" data-slot="contests"></ol>
+      <button type="button" class="after-count primary-button mt-6 flex shrink-0 items-center gap-3 px-8 py-4 text-2xl">Ver os finalistas <Arrow /></button>
+    </section>
+  </template>
+
+  <template data-screen="grand-count-contest">
+    <li class="count-contest flex min-w-0 items-center justify-between gap-4 rounded-lg border border-primary/40 bg-surface-alt px-5 py-2 text-left text-2xl">
+      <span class="min-w-0 truncate" data-slot="contest"></span>
+      <span class="shrink-0 font-ticker text-primary-hover tabular-nums" data-slot="votes"></span>
+    </li>
+  </template>
+
+  <template data-screen="grand-finalists">
+    <section class="grand relative isolate flex h-full flex-col overflow-hidden px-12 pt-10 pb-10 text-center">
+      <div class="shrink-0 text-center">
+        <p class="enter ticker line-clamp-1 text-2xl"><span data-slot="event"></span> · Grande Prêmio</p>
+        <h1 class="enter gold-text mt-1 pb-2 text-8xl leading-[1.1]">Os mais votados da noite</h1>
+      </div>
+      <div class="nominees-area mt-5 min-h-0 flex-1">
+        <ul class="nominees winners grand-finalists" data-slot="nominees"></ul>
+      </div>
+      <button type="button" class="enter primary-button mt-6 flex shrink-0 items-center gap-3 self-center px-8 py-4 text-2xl">Abrir o último envelope <Arrow /></button>
+    </section>
+  </template>
+
+  <template data-screen="grand-envelope">
+    <section class="grand relative isolate flex h-full flex-col items-center justify-center overflow-hidden px-12 py-8 text-center">
+      <div class="contents" aria-hidden="true"><div class="beam" style="--from: -34deg; --to: 12deg; left: 18%"></div><div class="beam" style="--from: 30deg; --to: -14deg; left: 82%"></div></div>
+      <p class="grand-rise ticker line-clamp-1 shrink-0 text-2xl"><span data-slot="event"></span> · O último envelope</p>
+      <div class="grand-rise relative mt-8 flex w-5xl max-w-full flex-col items-center rounded-xl border-2 border-primary bg-linear-to-b from-envelope via-surface-alt to-stage px-12 pt-20 pb-14 shadow-2xl shadow-primary/20" style="--order: 3">
+        <div class="halo pointer-events-none absolute -inset-px rounded-xl border border-primary-hover/60" aria-hidden="true"></div>
+        <svg viewBox="0 0 400 90" fill="none" class="pointer-events-none absolute inset-x-0 top-0 w-full opacity-60" aria-hidden="true">
+          <path d="M0 0L200 78L400 0" class="stroke-primary" stroke-width="1.2" />
+        </svg>
+        <Crest id="grand-envelope-crest" class="relative size-60 drop-shadow-2xl drop-shadow-primary/40" />
+        <h1 class="gold-text relative mt-6 pb-2 text-8xl leading-[1.1]">O nome mais votado da noite é…</h1>
+        <button type="button" class="primary-button relative mt-9 flex items-center gap-3 px-10 py-5 text-3xl">Revelar o Grande Prêmio <Arrow /></button>
+      </div>
+    </section>
+  </template>
+
+  <template data-screen="grand-winner">
+    <section class="grand grand-reveal relative isolate grid h-full grid-cols-12 items-center gap-14 overflow-hidden px-16 py-8">
+      {/* The last seconds of suspense: the trophy in the dark, and then a flash. */}
+      <div class="suspense" aria-hidden="true">
+        <Trophy id="suspense-trophy" class="suspense-trophy h-96" />
+        <p class="suspense-text font-heading text-6xl font-semibold text-primary-bright italic">E o Grande Prêmio vai para…</p>
+      </div>
+      <div class="flash" aria-hidden="true"></div>
+      <div class="contents" data-slot="sparks"></div>
+      <div class="relative col-span-5 flex min-w-0 justify-center">
+        <div class="rays" aria-hidden="true"></div>
+        <div class="reveal-photo portrait photo relative flex overflow-hidden rounded-xl border-2 border-primary bg-surface" data-slot="photo"></div>
+      </div>
+      <div class="col-span-7 min-w-0">
+        <p class="reveal-text eyebrow line-clamp-1 text-3xl font-semibold text-primary-hover">Grande Prêmio · <span data-slot="event"></span></p>
+        <h1 class="reveal-text gold-text mt-2 line-clamp-2 w-fit max-w-full pb-3 text-[11rem] leading-[1.02] font-bold wrap-break-word data-long:text-8xl" style="--order: 2" data-slot="name"></h1>
+        <div class="reveal-text flex items-end gap-6 border-t border-primary/40 pt-4" style="--order: 5">
+          <p class="flex shrink-0 items-baseline gap-4 font-heading font-bold text-primary-bright lining-nums"><span class="text-9xl leading-none lining-nums tabular-nums"><span class="count-up" data-slot="votes"><span class="sr-only" data-slot="text"></span></span></span> <span class="text-5xl" data-slot="votes-label"></span></p>
+          <p class="min-w-0 pb-2 text-2xl text-ink-muted" data-slot="detail"></p>
+        </div>
+        <div class="reveal-last mt-6" data-slot="standing"></div>
+        <button type="button" class="reveal-last primary-button mt-6 flex items-center gap-3 px-8 py-4 text-2xl" style="--order: 4">Galeria dos vencedores <Arrow /></button>
+      </div>
+    </section>
+  </template>
+
+  {/* After a tie. */}
+  <template data-screen="grand-winners">
+    <section class="grand grand-reveal relative isolate flex h-full flex-col overflow-hidden px-12 pt-8 pb-8 text-center">
+      {/* The last seconds of suspense: the trophy in the dark, and then a flash. */}
+      <div class="suspense" aria-hidden="true">
+        <Trophy id="suspense-tie-trophy" class="suspense-trophy h-96" />
+        <p class="suspense-text font-heading text-6xl font-semibold text-primary-bright italic">E o Grande Prêmio vai para…</p>
+      </div>
+      <div class="flash" aria-hidden="true"></div>
+      <div class="contents" data-slot="sparks"></div>
+      <div class="flex shrink-0 items-center justify-between gap-10 text-left">
+        <div class="min-w-0">
+          <p class="reveal-text eyebrow line-clamp-1 text-2xl font-semibold text-primary-hover"><span data-slot="event"></span> · Empate no topo</p>
+          <h1 class="reveal-text gold-text pb-2 text-8xl leading-[1.1] font-bold" style="--order: 1">Grande Prêmio</h1>
+        </div>
+        <p class="reveal-text flex shrink-0 items-baseline gap-4 font-heading font-bold text-primary-bright lining-nums" style="--order: 3"><span class="text-9xl leading-none lining-nums tabular-nums"><span class="count-up" data-slot="votes"><span class="sr-only" data-slot="text"></span></span></span> <span class="text-5xl"><span data-slot="votes-label"></span> cada</span></p>
+        <button type="button" class="reveal-last primary-button flex shrink-0 items-center gap-3 text-xl" style="--order: 4">Galeria dos vencedores <Arrow /></button>
+      </div>
+      <div class="reveal-photo nominees-area mt-5 min-h-0 flex-1">
+        <ul class="nominees winners" data-slot="nominees"></ul>
+      </div>
+      <div class="wide-standing reveal-last mt-4 shrink-0 text-left" data-slot="standing"></div>
+    </section>
+  </template>
+
+  <template data-screen="confetti">
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true">
+      {confetti.map((style, i) => (
+        <span class:list={['confetti absolute rounded-xs', confettiColors[i % confettiColors.length]]} style={style}></span>
+      ))}
+    </div>
+  </template>
+
   <template data-screen="gallery">
     <section class="flex h-full flex-col px-8 pt-6 pb-7">
       <div class="flex shrink-0 items-center gap-5 border-b border-hairline pb-4">
@@ -252,7 +384,7 @@ const sparks = [
   <template data-screen="standing">
     <div class="rounded-xl border border-hairline bg-surface-alt px-6 py-4 text-xl">
       <div class="flex items-center justify-between gap-4">
-        <h2 class="font-body text-lg font-medium text-ink-muted">Placar final da categoria</h2>
+        <h2 class="font-body text-lg font-medium text-ink-muted" data-slot="title"></h2>
         <p class="font-ticker text-lg text-primary-hover tabular-nums" data-slot="total"></p>
       </div>
       <ol class="standing mt-3 grid gap-x-8 gap-y-3" data-slot="entries"></ol>
@@ -576,6 +708,84 @@ const sparks = [
     background-image: radial-gradient(circle at 50% 50%, --alpha(var(--color-primary) / 16%), transparent 45%);
   }
 
+  /* The Grand Prize. Its light is stronger than that of the other screens. */
+  .grand {
+    /* When the light goes up on the winner. The count in show/screens.ts starts after it. */
+    --reveal: 3600ms;
+    background-image: radial-gradient(ellipse 70% 65% at 50% 40%, --alpha(var(--color-primary) / 20%), transparent 70%);
+  }
+
+  /* The number that show/screens.ts animates, as a CSS counter. */
+  .count-up::after {
+    counter-reset: count var(--count);
+    content: counter(count) / "";
+  }
+
+  .count-contests {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    align-content: center;
+    width: min(100%, 32rem * var(--columns));
+  }
+
+  .grand-finalists .photo {
+    box-shadow: 0 0 3rem --alpha(var(--color-primary) / 18%);
+  }
+
+  .beam {
+    position: absolute;
+    z-index: -1;
+    top: -10%;
+    width: 26rem;
+    height: 130%;
+    margin-left: -13rem;
+    transform: rotate(var(--to));
+    transform-origin: top;
+    clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+    background-image: linear-gradient(--alpha(var(--color-primary-hover) / 32%), transparent 85%);
+  }
+
+  .rays {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    width: 90rem;
+    height: 90rem;
+    margin: -45rem;
+    background-image: repeating-conic-gradient(--alpha(var(--color-primary) / 20%) 0deg 6deg, transparent 10deg 20deg, --alpha(var(--color-primary) / 20%) 24deg);
+    mask-image: radial-gradient(closest-side, black 20%, transparent);
+  }
+
+  /* Without motion there is no suspense: the winner is simply there. */
+  .suspense,
+  .flash,
+  .confetti {
+    visibility: hidden;
+    position: absolute;
+  }
+
+  .suspense {
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+  }
+
+  .flash {
+    inset: 0;
+    z-index: 20;
+    background: radial-gradient(circle, var(--color-primary-bright), var(--color-primary-hover) 45%, var(--color-primary));
+    pointer-events: none;
+  }
+
+  .confetti {
+    top: -2rem;
+  }
+
   .halo {
     opacity: 0.55;
   }
@@ -596,6 +806,73 @@ const sparks = [
     .enter {
       animation: enter 600ms var(--ease-settle) both;
       animation-delay: calc(var(--order, 0) * 90ms);
+    }
+
+    .grand-rise {
+      animation: grand-rise 1100ms var(--ease-settle) both;
+      animation-delay: calc(200ms + var(--order, 0) * 90ms);
+    }
+
+    .grand-finalists .nominee {
+      animation: grand-rise 1100ms var(--ease-settle) both;
+      animation-delay: calc(500ms + var(--order, 0) * 450ms);
+    }
+
+    .beam {
+      animation: beam 5s ease-in-out infinite alternate;
+    }
+
+    .rays {
+      animation: enter-light 1200ms var(--reveal) ease-out both, turn 80s linear infinite;
+    }
+
+    .count-contest {
+      animation: count-in 600ms var(--at) var(--ease-settle) both;
+    }
+
+    .after-count {
+      animation: enter 600ms var(--end) var(--ease-settle) both;
+    }
+
+    .suspense {
+      animation: suspense var(--reveal) linear both;
+    }
+
+    .suspense-trophy {
+      animation: suspense-trophy var(--reveal) ease-in both;
+    }
+
+    .suspense-text {
+      animation: enter 900ms 300ms var(--ease-settle) both;
+    }
+
+    .flash {
+      animation: flash 1300ms calc(var(--reveal) - 200ms) ease-out both;
+    }
+
+    .confetti {
+      visibility: visible;
+      animation: confetti var(--fall) calc(var(--reveal) + var(--delay)) linear infinite backwards;
+    }
+
+    .reveal-photo {
+      animation: reveal-photo 1400ms var(--reveal) var(--ease-settle) both;
+    }
+
+    .reveal-text {
+      animation: grand-rise 1100ms var(--ease-settle) both;
+      animation-delay: calc(var(--reveal) + 400ms + var(--order, 0) * 150ms);
+    }
+
+    /* The cards of a tie come with the photo area, not before it. */
+    .grand-reveal .nominee {
+      animation: none;
+    }
+
+    /* The standing and the button, once the winner's Votes are counted. */
+    .reveal-last {
+      animation: enter 800ms var(--ease-settle) both;
+      animation-delay: calc(var(--reveal) + 4000ms + var(--order, 0) * 150ms);
     }
 
     .banner-light {
@@ -638,6 +915,124 @@ const sparks = [
 
     .banner[data-leaving]::after {
       content: none;
+    }
+  }
+
+  /* A whole number, so that the browser can count from one to the other. */
+  @property --count {
+    syntax: "<integer>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes grand-rise {
+    from {
+      opacity: 0;
+      transform: translateY(3rem) scale(0.92);
+      filter: blur(0.5rem);
+    }
+  }
+
+  @keyframes beam {
+    from {
+      transform: rotate(var(--from));
+    }
+  }
+
+  @keyframes enter-light {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @keyframes count-in {
+    from {
+      opacity: 0.25;
+      transform: scale(0.96);
+      border-color: transparent;
+    }
+    40% {
+      opacity: 1;
+      transform: scale(1.04);
+      border-color: var(--color-primary-bright);
+      background-color: var(--color-surface-raised);
+    }
+  }
+
+  @keyframes suspense {
+    from,
+    99% {
+      visibility: visible;
+    }
+    to {
+      visibility: hidden;
+    }
+  }
+
+  /* Beats that get larger, like a heart. */
+  @keyframes suspense-trophy {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    20% {
+      opacity: 1;
+      transform: scale(0.85);
+    }
+    32% {
+      transform: scale(0.95);
+    }
+    42% {
+      transform: scale(0.87);
+    }
+    54% {
+      transform: scale(1);
+    }
+    63% {
+      transform: scale(0.92);
+    }
+    74% {
+      transform: scale(1.08);
+    }
+    82% {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(1.7);
+    }
+  }
+
+  @keyframes flash {
+    from {
+      visibility: visible;
+      opacity: 0;
+    }
+    16% {
+      opacity: 1;
+    }
+    to {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+
+  @keyframes confetti {
+    to {
+      transform: translate(var(--sway), 62rem) rotate(900deg) rotateX(1080deg);
+    }
+  }
+
+  @keyframes reveal-photo {
+    from {
+      opacity: 0;
+      transform: scale(1.35);
+      filter: brightness(2.5) blur(1rem);
     }
   }
 

@@ -11,7 +11,7 @@ import { resultStore } from './results.ts';
 import { runShow, type Notice } from './run.ts';
 import { drawBanners, drawFrame, drawScreen } from './screens.ts';
 import { sessionStore, signIn } from './session.ts';
-import type { Step } from './steps.ts';
+import type { Direction, Step } from './steps.ts';
 import { REFRESH_MS, voteCopy } from './vote-copy.ts';
 
 const PROBLEMS: Record<HostError['code'], string> = {
@@ -99,6 +99,15 @@ async function preparePhotos({ contests }: ShowData, mayAsk: boolean): Promise<M
   return photos;
 }
 
+/** Brings the animations inside to their end, except those that never end. False when there were none. */
+function endAnimations(element: HTMLElement): boolean {
+  const playing = element.getAnimations({ subtree: true }).filter((animation) =>
+    // The transitions are those of buttons under the mouse.
+    !(animation instanceof CSSTransition) && animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity);
+  for (const animation of playing) animation.finish();
+  return playing.length > 0;
+}
+
 async function present(data: ShowData, password: string) {
   const copy = voteCopy(() => localStorage, data.event.id, (options) => n8n.votes({ password, eventId: data.event.id }, options));
   // Before the photos, so that there is a copy as early as possible.
@@ -162,6 +171,12 @@ async function present(data: ShowData, password: string) {
     });
   }
 
+  /** Moves the Show. In the Grand Prize, going forward too early only ends the animations, so that no key press skips the big moment. */
+  function move(direction: Direction) {
+    if (direction === 1 && run.step().kind.startsWith('grand-') && endAnimations(stage)) return;
+    void run.move(direction);
+  }
+
   document.addEventListener('keydown', (event) => {
     if (clearResults.open) return;
     // Space presses a button that has the focus.
@@ -169,9 +184,9 @@ async function present(data: ShowData, password: string) {
     const direction = directionOfKey(event);
     if (!direction) return;
     event.preventDefault();
-    void run.move(direction);
+    move(direction);
   });
-  stage.addEventListener('click', () => void run.move(1));
+  stage.addEventListener('click', () => move(1));
   setInterval(update, 1000);
 
   document.documentElement.dataset.presenting = '';

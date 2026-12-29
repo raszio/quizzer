@@ -65,7 +65,12 @@ The **Nominee** with the most **Votes** in a **Contest**. Nominees who share the
 _Avoid_: 1st place, champion
 In Portuguese: Vencedor.
 
+**Grand Prize**:
+The last award of an **Event**, for the person with the most **Votes** in all its **Contests** together. The same name is the same person; people who share the highest count all win. It adds up the results fixed by the **Reveals**, so nobody votes in it, and the **Show** presents it once every Contest is counted.
+_Avoid_: overall winner, final award, Contest
+In Portuguese: Grande Prêmio.
+
 **Banner**:
-A person who is a **Winner** or another **Guest**, with every **Contest** they won, if any. After the closing screen the **Show** plays the Banners in a loop, in the background of the party.
+A person who is a **Winner**, won the **Grand Prize** or is another **Guest**, with every award they won, if any. After the closing screen the **Show** plays the Banners in a loop, in the background of the party.
 _Avoid_: slide, card
 In Portuguese: Banner.
