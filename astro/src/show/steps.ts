@@ -14,6 +14,14 @@ export interface PresentedGuest {
   nominee: Nominee | undefined;
 }
 
+/** A Winner or a Guest, with every Contest they won, which can be none. */
+export interface Banner {
+  name: string;
+  /** The Nominees who are this person. A Guest can be without one. */
+  nominees: Nominee[];
+  contests: Contest[];
+}
+
 /** `id` stays the same when steps are added elsewhere, so it can be stored. */
 export type Step = { id: string } & (
   | { kind: 'opening' }
@@ -24,7 +32,9 @@ export type Step = { id: string } & (
   | { kind: 'winner'; contest: Contest; result: ContestResult }
   | { kind: 'no-votes'; contest: Contest }
   | { kind: 'gallery'; winners: ContestWinners[] }
-  | { kind: 'closing' }
+  /** `more`: the banners come next. */
+  | { kind: 'closing'; more: boolean }
+  | { kind: 'banners'; banners: Banner[] }
 );
 
 /** 1 goes forward, -1 goes back. */
@@ -53,18 +63,37 @@ function presentGuests({ contests, guestNames = [] }: Pick<ShowData, 'contests' 
     .map((name) => ({ name, nominee: nominees.find((nominee) => nominee.name === name) }));
 }
 
+/** One for each Winner and each other Guest, together in alphabetical order. The same name is the same person. */
+function bannersOf(winners: ContestWinners[], guests: PresentedGuest[]): Banner[] {
+  const banners = new Map<string, Banner>();
+  for (const { contest, winnerIds } of winners) {
+    for (const nominee of contest.nominees.filter(({ id }) => winnerIds.includes(id))) {
+      const banner = banners.get(nominee.name) ?? { name: nominee.name, nominees: [], contests: [] };
+      banner.nominees.push(nominee);
+      banner.contests.push(contest);
+      banners.set(nominee.name, banner);
+    }
+  }
+  for (const { name, nominee } of guests) {
+    if (!banners.has(name)) banners.set(name, { name, nominees: nominee ? [nominee] : [], contests: [] });
+  }
+  return [...banners.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 export function buildSteps(data: Pick<ShowData, 'contests' | 'guestNames'>, results: Results): Step[] {
   const { contests } = data;
   const guests = presentGuests(data);
   const winners = contests
     .map((contest) => ({ contest, winnerIds: results[contest.id]?.winnerIds ?? [] }))
     .filter(({ winnerIds }) => winnerIds.length);
+  const banners = bannersOf(winners, guests);
   return [
     { id: 'opening', kind: 'opening' },
     ...(guests.length ? [{ id: 'guests', kind: 'guests', guests } as const] : []),
     ...contests.flatMap((contest) => contestSteps(contest, results[contest.id])),
     ...(winners.length ? [{ id: 'gallery', kind: 'gallery', winners } as const] : []),
-    { id: 'closing', kind: 'closing' },
+    { id: 'closing', kind: 'closing', more: banners.length > 0 },
+    ...(banners.length ? [{ id: 'banners', kind: 'banners', banners } as const] : []),
   ];
 }
 

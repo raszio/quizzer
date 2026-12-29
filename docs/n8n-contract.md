@@ -123,9 +123,9 @@ N8N alone decides when voting ends, because the clock of a phone can be wrong. T
 
 ### Photos
 
-Use square JPEG or WebP photos of about 1000 × 1000 pixels and **at most 300 KB** each. Photos straight from a phone have 3 to 8 MB: make them smaller first.
+Use JPEG or WebP photos of about 1000 pixels on the long side, or a little more, and **at most 400 KB** each. The Show is made for portraits of 2:3, like film posters, and for wider pictures of couples; square photos also work. Photos straight from a phone have 3 to 8 MB: make them smaller first.
 
-The Show loads every photo before its opening screen, three at a time, and gives each one 20 seconds. The voting page shows only names. The site crops photos that are not square, around the centre.
+The Show loads every photo before its opening screen, three at a time, and gives each one 20 seconds. The voting page shows only names. The Show never crops a photo, except on the screen with all guests: there it cuts a square out of it, a little below the top, so keep the face in the upper two thirds. To change a photo, give the file a new name, because browsers keep the old one.
 
 ### Second votes and double taps
 

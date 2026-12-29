@@ -4,11 +4,12 @@
 import { eventIdIn } from '../address.ts';
 import { n8n, type HostError, type ShowData } from '../n8n';
 import { setText } from '../text.ts';
+import { keepScreenOn, playBanners } from './banners.ts';
 import { directionOfKey } from './controls.ts';
 import { downloadImage, loadPhotos } from './photos.ts';
 import { resultStore } from './results.ts';
 import { runShow, type Notice } from './run.ts';
-import { drawFrame, drawScreen } from './screens.ts';
+import { drawBanners, drawFrame, drawScreen } from './screens.ts';
 import { sessionStore, signIn } from './session.ts';
 import type { Step } from './steps.ts';
 import { REFRESH_MS, voteCopy } from './vote-copy.ts';
@@ -117,10 +118,23 @@ async function present(data: ShowData, password: string) {
   const photos = await preparePhotos(data, run.step().kind === 'opening');
   const context = { data, photos };
 
+  /** Ends what the banners started. */
+  let stopBanners = () => {};
+
   function draw(step: Step) {
+    stopBanners();
+    stopBanners = () => {};
     noticeLine.textContent = '';
     drawFrame(show, step, data);
     stage.replaceChildren(drawScreen(step, context));
+    if (step.kind === 'banners') {
+      const stopLoop = playBanners(stage.querySelector<HTMLElement>('[data-slot="banners"]')!, drawBanners(step.banners, photos));
+      const letScreenSleep = keepScreenOn();
+      stopBanners = () => {
+        stopLoop();
+        letScreenSleep();
+      };
+    }
     update();
     offerToClear();
   }

@@ -41,8 +41,8 @@ const sparks = [
     </div>
 
     {/* The frame stays while the screens change in the stage below its bar. */}
-    <div id="show" hidden class="flex h-full flex-col gap-4 bg-surface px-10 pt-4 pb-5">
-      <header class="flex shrink-0 items-center gap-5 border-b border-hairline pb-4 text-xl">
+    <div id="show" hidden class="group/show flex h-full flex-col gap-4 bg-surface px-10 pt-4 pb-5 data-full-screen:p-0">
+      <header class="group-data-full-screen/show:hidden flex shrink-0 items-center gap-5 border-b border-hairline pb-4 text-xl">
         <p class="shrink-0 rounded-md bg-live px-3.5 py-1 text-lg font-semibold tracking-[0.14em] text-on-live uppercase">On Air</p>
         <p class="min-w-0 flex-1 truncate">
           <span class="font-medium" data-slot="event"></span>
@@ -53,7 +53,7 @@ const sparks = [
         <p id="stale" class="shrink-0 text-base text-ink-muted"></p>
       </header>
 
-      <div class="relative isolate min-h-0 flex-1 overflow-hidden rounded-2xl border border-hairline bg-stage">
+      <div class="relative isolate min-h-0 flex-1 overflow-hidden rounded-2xl border border-hairline bg-stage group-data-full-screen/show:rounded-none group-data-full-screen/show:border-0">
         <div class="stage-light absolute inset-0 -z-10" aria-hidden="true"></div>
         <div id="stage" aria-live="polite" class="h-full cursor-default select-none"></div>
       </div>
@@ -185,7 +185,7 @@ const sparks = [
         <div class="enter mt-5" data-slot="standing"></div>
       </div>
       <div class="col-span-5 flex min-w-0 flex-col items-center gap-7">
-        <div class="enter portrait photo overflow-hidden rounded-xl border border-primary/60 bg-surface" data-slot="photo"></div>
+        <div class="enter portrait photo flex overflow-hidden rounded-xl border border-primary/60 bg-surface" data-slot="photo"></div>
         <button type="button" class="enter primary-button flex max-w-full items-center gap-3 px-8 py-4 text-2xl"><span class="truncate" data-slot="next"></span> <Arrow /></button>
       </div>
     </section>
@@ -297,7 +297,44 @@ const sparks = [
       <p class="enter ticker mt-7 line-clamp-2 shrink-0 text-2xl"><span data-slot="event"></span> · Fim da cerimônia</p>
       <h1 class="enter gold-text mt-3 shrink-0 pb-4 text-9xl">Obrigado!</h1>
       <p class="enter mt-2 shrink-0 text-3xl text-ink-muted">Até a próxima.</p>
+      <button type="button" class="enter secondary-button mt-8 flex shrink-0 items-center gap-3 text-xl" data-slot="next">Exibir todos em loop <Arrow /></button>
     </section>
+  </template>
+
+  {/* Plays in the background of the party, so a screen reader must not read every banner. */}
+  <template data-screen="banners">
+    <section class="relative h-full cursor-none overflow-hidden" aria-live="off">
+      <div class="banner-light absolute -inset-1/4" aria-hidden="true"></div>
+      <div class="contents" data-slot="sparks"></div>
+      <div data-slot="banners"></div>
+      <div class="absolute inset-x-0 top-8 flex items-center justify-center gap-4">
+        <Crest id="banners-crest" class="size-16" />
+        <p class="gold-text line-clamp-1 pb-1 font-heading text-4xl font-semibold lining-nums" data-slot="event"></p>
+      </div>
+    </section>
+  </template>
+
+  {/* A person and their awards, or a line for those without one. */}
+  <template data-screen="banner">
+    <article class="banner group absolute inset-0 flex items-center gap-20 px-20 pt-24 pb-8 data-flipped:flex-row-reverse">
+      <div class="banner-photo shrink-0">
+        <div class="portrait photo flex overflow-hidden rounded-xl border border-primary/60 bg-surface" data-slot="photo"></div>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="banner-text ticker text-2xl" data-slot="count"></p>
+        <h1 class="banner-text gold-text mt-2 line-clamp-2 w-fit max-w-full pb-3 text-9xl leading-[1.05] font-bold wrap-break-word data-long:text-7xl" style="--order: 1" data-slot="name"></h1>
+        <div class="banner-rule mt-3 h-px bg-primary" aria-hidden="true"></div>
+        <ul class="awards" data-slot="awards"></ul>
+        <p class="banner-text mt-5 font-heading text-4xl leading-snug text-primary-bright italic" style="--order: 3" data-slot="honor">Parte do elenco que fez esta noite acontecer</p>
+      </div>
+    </article>
+  </template>
+
+  <template data-screen="banner-award">
+    <li class="banner-text award">
+      <p class="line-clamp-2 font-heading leading-[1.15] font-semibold text-ink lining-nums wrap-break-word" data-slot="contest"></p>
+      <p class="mt-1 line-clamp-1 text-2xl text-ink-muted" data-slot="subtitle"></p>
+    </li>
   </template>
 </Layout>
 
@@ -319,16 +356,17 @@ const sparks = [
   }
 
   /* Photos, names and texts line up across each row of Nominees. A photo row
-     is as high as a column is wide, or less when the screen has no room. The
+     is as high as the photos need, or less when the screen has no room. The
      columns are halves, so that a shorter last row can sit in the middle. */
   .nominees {
     --gap: 1.5rem;
-    /* No wider than the photos are high: 23rem in one row, 14rem in two. */
-    --column: min(32rem - 9rem * var(--rows), (100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns));
+    /* The room for the names and texts below the photos of a row */
+    --text: 8.5rem;
+    --column: min((100cqh / var(--rows) - var(--text)) * var(--card-aspect), (100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns));
     display: grid;
     height: 100%;
     grid-template-columns: repeat(calc(var(--columns) * 2), calc((var(--column) + var(--gap)) / 2));
-    grid-template-rows: repeat(var(--rows), minmax(0, var(--column)) max-content max-content max-content);
+    grid-template-rows: repeat(var(--rows), minmax(0, calc(var(--column) / var(--card-aspect))) max-content max-content max-content);
     column-gap: 0;
     margin-inline: calc(var(--gap) / -2);
     justify-content: center;
@@ -380,10 +418,14 @@ const sparks = [
 
   /* As large as the stage allows. */
   .photo.portrait {
-    width: min(100%, 36rem);
+    width: min(100%, 38rem * var(--aspect));
     height: auto;
-    aspect-ratio: 1;
+    aspect-ratio: var(--aspect);
     box-shadow: 0 0 5rem --alpha(var(--color-primary) / 22%);
+  }
+
+  .banner-photo .photo.portrait {
+    width: min(46rem, 46rem * var(--aspect));
   }
 
   /* After a tie the standing goes below the photos, with its entries side by side. */
@@ -434,33 +476,68 @@ const sparks = [
     font-size: max(1.5rem, 2.75rem - 0.5rem * var(--rows));
   }
 
-  /* In a card the photo goes from edge to edge, and loses a little at the top and bottom. */
-  .nominees:not(.winners) .photo {
-    width: 100cqw;
-    height: 100cqh;
+  /* A wall of small cards, with the text next to the photo. */
+  .nominees[data-wall] {
+    --gap: 0.75rem;
+    --column: calc((100cqw - var(--gap) * (var(--columns) - 1)) / var(--columns));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    row-gap: var(--gap);
   }
 
-  /* The largest square that fits. */
+  .nominees[data-wall] .nominee {
+    grid-row: span 1;
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+    /* The empty rows above and below keep the text in the middle. */
+    grid-template-rows: 1fr max-content max-content 1fr;
+    column-gap: 0.75rem;
+    margin-block: 0;
+    padding: 0 0.5rem 0 0;
+  }
+
+  .nominees[data-wall] .photo-area {
+    grid-row: 1 / -1;
+  }
+
+  .nominees[data-wall] .label {
+    grid-area: 2 / 2;
+    margin: 0;
+    padding: 0;
+    -webkit-line-clamp: 3;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+
+  .nominees[data-wall] .name {
+    grid-area: 3 / 2;
+    padding: 0.15rem 0;
+    -webkit-line-clamp: 2;
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+
+  /* The largest frame that fits. */
   .photo-area {
     container-type: size;
     display: flex;
-    align-items: end;
+    align-items: center;
     justify-content: center;
   }
 
   .photo {
-    width: min(100cqw, 100cqh);
-    height: min(100cqw, 100cqh);
+    width: min(100cqw, 100cqh * var(--aspect));
+    height: min(100cqh, 100cqw / var(--aspect));
   }
 
   .photo :global(img) {
-    /* Winners of a tie share the square in the gallery. */
-    flex: 1;
+    /* Winners of a tie share the frame in the gallery. */
+    flex: 1 1 0;
     min-width: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 30%;
+    /* Only the Guests' squares cut something off: they keep the face of a poster, not its title. */
+    object-position: 50% 21%;
   }
 
   .substitute {
@@ -469,6 +546,34 @@ const sparks = [
 
   .substitute span {
     font-size: 42cqmin;
+  }
+
+  /* The more awards, the smaller, so that all of them fit. */
+  .awards {
+    margin-top: 0.75rem;
+    font-size: min(3.25rem, 1rem + 5rem / var(--count));
+  }
+
+  .award {
+    padding-block: 0.5rem;
+  }
+
+  .banner {
+    /* The photo comes from its own side of the screen, and the text from the other. */
+    --side: -1;
+  }
+
+  .banner[data-flipped] {
+    --side: 1;
+  }
+
+  /* Without motion, the banners just change. */
+  .banner[data-leaving] {
+    visibility: hidden;
+  }
+
+  .banner-light {
+    background-image: radial-gradient(circle at 50% 50%, --alpha(var(--color-primary) / 16%), transparent 45%);
   }
 
   .halo {
@@ -492,6 +597,48 @@ const sparks = [
       animation: enter 600ms var(--ease-settle) both;
       animation-delay: calc(var(--order, 0) * 90ms);
     }
+
+    .banner-light {
+      animation: drift 24s ease-in-out infinite alternate;
+    }
+
+    .banner-photo {
+      animation: photo-in 1400ms 500ms var(--ease-settle) both;
+    }
+
+    /* Slower than any banner stays, so that the photo never stops moving. The whole frame, so that nothing is cut off. */
+    .banner-photo .photo {
+      animation: zoom 24s linear both;
+    }
+
+    .banner-text {
+      animation: text-in 1000ms var(--ease-settle) both;
+      animation-delay: calc(800ms + var(--order, 0) * 140ms);
+    }
+
+    .banner-rule {
+      transform-origin: left;
+      animation: rule-in 1200ms 1100ms var(--ease-settle) both;
+    }
+
+    /* A band of gold light crosses the screen while one banner takes the place of the other. */
+    .banner::after {
+      content: "";
+      position: absolute;
+      inset: -20% auto -20% 0;
+      width: 40%;
+      pointer-events: none;
+      background-image: linear-gradient(90deg, transparent, --alpha(var(--color-primary-hover) / 30%) 48%, --alpha(var(--color-primary-bright) / 75%) 50%, --alpha(var(--color-primary-hover) / 30%) 52%, transparent);
+      animation: sweep 1500ms ease-in-out both;
+    }
+
+    .banner[data-leaving] {
+      animation: banner-out 800ms ease-in both;
+    }
+
+    .banner[data-leaving]::after {
+      content: none;
+    }
   }
 
   @keyframes rise {
@@ -512,6 +659,62 @@ const sparks = [
     50% {
       opacity: 0.9;
       transform: scale(1.05);
+    }
+  }
+
+  @keyframes drift {
+    from {
+      transform: translate(-18%, -8%);
+    }
+    to {
+      transform: translate(18%, 8%);
+    }
+  }
+
+  @keyframes photo-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--side) * 14rem)) rotate(calc(var(--side) * 5deg)) scale(0.9);
+    }
+  }
+
+  @keyframes zoom {
+    to {
+      transform: scale(1.08);
+    }
+  }
+
+  @keyframes text-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--side) * -5rem));
+    }
+  }
+
+  @keyframes rule-in {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-110%) skewX(-14deg);
+    }
+    to {
+      transform: translateX(270%) skewX(-14deg);
+    }
+  }
+
+  @keyframes banner-out {
+    from {
+      visibility: visible;
+    }
+    to {
+      visibility: hidden;
+      opacity: 0;
+      transform: scale(1.06);
+      filter: blur(0.75rem);
     }
   }
 

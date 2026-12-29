@@ -43,7 +43,7 @@ Open `/show` on the computer connected to the projector and type the password. `
 
 A reload returns to the same step, and the password is kept until the browser tab is closed. If N8N refuses the password at a reload, type it again: the Show returns to the same step.
 
-After the opening screen comes one with the photos and names of all guests, in alphabetical order. A guest's photo is that of the nominee with exactly the same name; without one, the initial appears.
+After the opening screen comes one with the photos and names of all guests, in alphabetical order. A guest's photo is that of the nominee with exactly the same name, cropped to a square; without one, the initial appears. All other screens show the whole photo, such as a film poster.
 
 Each contest has four screens:
 
@@ -52,7 +52,9 @@ Each contest has four screens:
 3. The sealed envelope.
 4. The winner, or all of them after a tie, with the final standing: the votes of the four nominees with the most, and one entry for all the others who have votes. If more than four win, all of them are named.
 
-After the last contest come a gallery with the winners of every contest and the closing screen.
+After the last contest come a gallery with the winners of every contest and the closing screen. With more than 12 contests, the gallery is a wall of small cards.
+
+One step after the closing screen, the banners start: a loop for the background of the party that fills the screen. Every winner and every other guest has one banner, in alphabetical order, for 7 seconds plus one for every award after the first. It has their photo and all the awards they won, or "Presença de honra" for those without one. Nominees with exactly the same name are the same person; a couple nominated together has its own banner. The loop runs until you go back a step, and asks the browser to keep the screen on. If the computer is set to reduce motion, the banners change without animations.
 
 A bar above the stage says which contest is on.
 
@@ -77,7 +79,7 @@ If the browser blocks or runs out of storage, the Show still works, but a reload
 │       ├── components/ # Trophy.astro: the GG trophy
 │       ├── layouts/    # Layout.astro: the head shared by both pages, including noindex
 │       ├── n8n/        # typed client for N8N, phone numbers, the closing time, and the mock
-│       ├── show/       # the Show: moving through the steps (run.ts), screens, photos, and counting votes
+│       ├── show/       # the Show: moving through the steps (run.ts), screens, the loop of banners, photos, and counting votes
 │       ├── pages/      # index.astro (voting), show.astro (the Show), 404.astro
 │       ├── styles/     # global.css: the role tokens, fonts and shared utilities
 │       ├── testing/    # helpers for the tests

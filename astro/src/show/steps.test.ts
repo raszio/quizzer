@@ -68,3 +68,19 @@ test('after the opening come all Guests by name, each with the Nominee of the sa
   assert.deepEqual(step.guests.map(({ name, nominee: same }) => [name, same?.id]), [['Ana', 'risada-ana'], ['Átila', undefined], ['Bia', undefined]]);
   assert.equal(next.id, 'title:casal');
 });
+
+test('after the closing screen every Winner and every other Guest has one banner, by name', () => {
+  const nominee = (id: string, name: string) => ({ id, name, photoUrl: '', text: null });
+  const both = (id: string) => ({ ...contest(id), nominees: [nominee(`${id}-ana`, 'Ana'), nominee(`${id}-bia`, 'Bia')] });
+  const won = (...winnerIds: string[]) => ({ ...result, winnerIds });
+  const all = buildSteps({ contests: [both('risada'), both('atraso'), both('karaoke')], guestNames: ['Caio', 'Átila', 'Bia'] },
+    { risada: won('risada-bia'), atraso: won('atraso-bia'), karaoke: won('karaoke-ana') });
+  const step = all.at(-1)!;
+  assert.ok(step.kind === 'banners');
+  assert.deepEqual(step.banners.map(({ name, contests, nominees }) => [name, contests.map(({ id }) => id), nominees.map(({ id }) => id)]), [
+    ['Ana', ['karaoke'], ['karaoke-ana']],
+    ['Átila', [], []],
+    ['Bia', ['risada', 'atraso'], ['risada-bia', 'atraso-bia']],
+    ['Caio', [], []],
+  ]);
+});

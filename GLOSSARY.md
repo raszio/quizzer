@@ -46,7 +46,7 @@ _Avoid_: ballot, answer, pick
 In Portuguese: Voto.
 
 **Show**:
-The presentation at `/show` that the **Host** advances step by step in front of the audience, from the opening to the closing screen.
+The presentation at `/show` that the **Host** advances step by step in front of the audience, from the opening to the closing screen and the **Banners** after it.
 _Avoid_: slideshow, presentation, ceremony
 In Portuguese: Apresentação.
 
@@ -64,3 +64,8 @@ In Portuguese: Indicado, as the Show calls them.
 The **Nominee** with the most **Votes** in a **Contest**. Nominees who share the highest count all win; a Contest without Votes has no Winner.
 _Avoid_: 1st place, champion
 In Portuguese: Vencedor.
+
+**Banner**:
+A person who is a **Winner** or another **Guest**, with every **Contest** they won, if any. After the closing screen the **Show** plays the Banners in a loop, in the background of the party.
+_Avoid_: slide, card
+In Portuguese: Banner.
